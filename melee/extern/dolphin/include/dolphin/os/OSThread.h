@@ -79,8 +79,8 @@ void OSCancelThread(OSThread* thread);
 OSThread* OSGetCurrentThread(void);
 s32 OSEnableScheduler(void);
 s32 OSDisableScheduler(void);
-long OSCheckActiveThreads(void);
-int OSCreateThread(struct OSThread * thread, void * (* func)(void *), void * param, void * stack, unsigned long stackSize, long priority, unsigned short attr);
+int OSCheckActiveThreads(void);
+int OSCreateThread(struct OSThread * thread, void * (* func)(void *), void * param, void * stack, unsigned int stackSize, int priority, unsigned short attr);
 
 #define IsSuspended(suspend) (suspend > 0)
 

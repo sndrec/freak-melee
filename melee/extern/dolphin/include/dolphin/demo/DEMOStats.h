@@ -17,8 +17,8 @@ typedef enum DEMO_STAT_TYPE {
 typedef struct DemoStatData {
     char text[50];
     DEMO_STAT_TYPE stat_type;
-    unsigned long stat;
-    unsigned long count;
+    unsigned int stat;
+    unsigned int count;
 } DemoStatData;
 
 typedef enum {
@@ -31,7 +31,7 @@ typedef enum {
 
 extern unsigned char DemoStatEnable;
 
-void DEMOSetStats(DemoStatData * stat, unsigned long nstats, DEMO_STAT_DISP disp);
+void DEMOSetStats(DemoStatData * stat, unsigned int nstats, DEMO_STAT_DISP disp);
 void DEMOUpdateStats(unsigned char inc);
 void DEMOPrintStats(void);
 

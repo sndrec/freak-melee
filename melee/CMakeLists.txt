@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
 project(freak_melee LANGUAGES C CXX)
 
-if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "The native client currently targets Windows x86-64.")
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "The native client targets 64-bit hosts.")
 endif()
 
 if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang" OR MINGW)
-    message(FATAL_ERROR "Use LLVM Clang targeting Windows/MSVC, not the MinGW toolchain.")
+    message(FATAL_ERROR "Use LLVM Clang (MSVC-targeting on Windows, or the native Linux toolchain), not MinGW.")
 endif()
 
 set(CMAKE_C_STANDARD 11)

@@ -27,23 +27,23 @@
 #define SI_COMCSR_CHANNEL_MASK (1 << 2) | (1 << 1)
 #define SI_COMCSR_TSTART_MASK (1 << 0)
 
-typedef void (*SITypeAndStatusCallback)(long chan, unsigned long type);
+typedef void (*SITypeAndStatusCallback)(int chan, unsigned int type);
 
 struct SIControl {
-    long chan;
-    unsigned long poll;
-    unsigned long inputBytes;
+    int chan;
+    unsigned int poll;
+    unsigned int inputBytes;
     void* input;
-    void (*callback)(long, unsigned long, struct OSContext*);
+    void (*callback)(int, unsigned int, struct OSContext*);
 };
 
 struct SIPacket {
-    long chan;
+    int chan;
     void* output;
-    unsigned long outputBytes;
+    unsigned int outputBytes;
     void* input;
-    unsigned long inputBytes;
-    void (*callback)(long, unsigned long, struct OSContext*);
+    unsigned int inputBytes;
+    void (*callback)(int, unsigned int, struct OSContext*);
     long long time;
 };
 
@@ -52,20 +52,20 @@ BOOL SIIsChanBusy(int chan);
 BOOL SIRegisterPollingHandler(__OSInterruptHandler);
 BOOL SIUnregisterPollingHandler(__OSInterruptHandler);
 void SIInit();
-unsigned long SISync();
-unsigned long SIGetStatus(int);
-void SISetCommand(long chan, unsigned long command);
-unsigned long SIGetCommand(long chan);
+unsigned int SISync();
+unsigned int SIGetStatus(int);
+void SISetCommand(int chan, unsigned int command);
+unsigned int SIGetCommand(int chan);
 void SITransferCommands();
-unsigned long SISetXY(unsigned long x, unsigned long y);
-unsigned long SIEnablePolling(unsigned long poll);
-unsigned long SIDisablePolling(unsigned long poll);
-int SIGetResponse(long chan, void* data);
-int SITransfer(long chan, void* output, unsigned long outputBytes, void* input,
-               unsigned long inputBytes,
-               void (*callback)(long, unsigned long, struct OSContext*),
+unsigned int SISetXY(unsigned int x, unsigned int y);
+unsigned int SIEnablePolling(unsigned int poll);
+unsigned int SIDisablePolling(unsigned int poll);
+int SIGetResponse(int chan, void* data);
+int SITransfer(int chan, void* output, unsigned int outputBytes, void* input,
+               unsigned int inputBytes,
+               void (*callback)(int, unsigned int, struct OSContext*),
                OSTime delay);
-unsigned long SIGetType(long chan);
-unsigned long SIGetTypeAsync(long chan, SITypeAndStatusCallback callback);
+unsigned int SIGetType(int chan);
+unsigned int SIGetTypeAsync(int chan, SITypeAndStatusCallback callback);
 
 #endif // _DOLPHIN_OSSERIAL_H

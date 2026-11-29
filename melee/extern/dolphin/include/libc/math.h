@@ -80,8 +80,8 @@ double fabs(double x);
 float fabsf(float x);
 #endif
 
-long __fpclassifyf(float x);
-long __fpclassifyd(double x);
+int __fpclassifyf(float x);
+int __fpclassifyd(double x);
 
 #define FP_NAN       1
 #define FP_INFINITE  2

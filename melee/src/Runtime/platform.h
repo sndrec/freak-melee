@@ -3,6 +3,7 @@
 
 #include <stdbool.h> // IWYU pragma: export
 #include <stddef.h>  // IWYU pragma: export
+#include <stdint.h>  // IWYU pragma: export
 
 #include <dolphin/types.h> // IWYU pragma: export
 
@@ -28,7 +29,11 @@
 typedef int enum_t;
 
 /// Signed variant of ::size_t
+#ifdef _WIN32
 typedef signed int ssize_t;
+#else
+#include <sys/types.h>
+#endif
 
 /// A @c void callback with no arguments.
 typedef void (*Event)(void);

@@ -30,7 +30,7 @@ struct OSResetFunctionInfo
 void OSRegisterResetFunction(OSResetFunctionInfo *info);
 void OSUnregisterResetFunction(OSResetFunctionInfo * info);
 void OSResetSystem(int reset, u32 resetCode, BOOL forceMenu);
-unsigned long OSGetResetCode();
+unsigned int OSGetResetCode();
 
 #ifdef __cplusplus
 }

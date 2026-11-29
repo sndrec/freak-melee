@@ -4,7 +4,7 @@
 struct OSStopwatch {
     char * name;
     long long total;
-    unsigned long hits;
+    unsigned int hits;
     long long min;
     long long max;
     long long last;

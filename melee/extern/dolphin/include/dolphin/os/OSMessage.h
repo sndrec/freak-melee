@@ -11,15 +11,15 @@ struct OSMessageQueue {
     struct OSThreadQueue queueSend;
     struct OSThreadQueue queueReceive;
     void * msgArray;
-    long msgCount;
-    long firstIndex;
-    long usedCount;
+    int msgCount;
+    int firstIndex;
+    int usedCount;
 };
 
-void OSInitMessageQueue(struct OSMessageQueue * mq, void * msgArray, long msgCount);
-int OSSendMessage(struct OSMessageQueue * mq, void * msg, long flags);
-int OSReceiveMessage(struct OSMessageQueue * mq, void * msg, long flags);
-int OSJamMessage(struct OSMessageQueue * mq, void * msg, long flags);
+void OSInitMessageQueue(struct OSMessageQueue * mq, void * msgArray, int msgCount);
+int OSSendMessage(struct OSMessageQueue * mq, void * msg, int flags);
+int OSReceiveMessage(struct OSMessageQueue * mq, void * msg, int flags);
+int OSJamMessage(struct OSMessageQueue * mq, void * msg, int flags);
 
 #ifdef __cplusplus
 }

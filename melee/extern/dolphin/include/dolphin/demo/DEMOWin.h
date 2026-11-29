@@ -13,12 +13,12 @@ enum DEMOWinItem {
 #define DEMOWIN_FLAGS_OPENED (1 << 1)
 
 struct STRUCT_DEMOWIN {
-    /* 0x00 */ long x1;
-    /* 0x04 */ long y1;
-    /* 0x08 */ long x2;
-    /* 0x0C */ long y2;
-    /* 0x10 */ unsigned long priority;
-    /* 0x14 */ unsigned long flags;
+    /* 0x00 */ int x1;
+    /* 0x04 */ int y1;
+    /* 0x08 */ int x2;
+    /* 0x0C */ int y2;
+    /* 0x10 */ unsigned int priority;
+    /* 0x14 */ unsigned int flags;
     /* 0x18 */ unsigned short x_cal;
     /* 0x1A */ unsigned short y_cal;
     /* 0x1C */ unsigned short pixel_width;
@@ -63,12 +63,12 @@ void DEMOWinDestroyMenuWindow(struct STRUCT_MENU * menu);
 u32 DEMOWinMenuChild(struct STRUCT_MENU * menu, int child_flag);
 void DEMOWinPadInit(DEMOWinPadInfo *p);
 void DEMOWinPadRead(DEMOWinPadInfo *p);
-void DEMOWinSetRepeat(unsigned long threshold, unsigned long rate);
+void DEMOWinSetRepeat(unsigned int threshold, unsigned int rate);
 void DEMOWinResetRepeat();
 struct STRUCT_LISTBOX * DEMOWinCreateListWindow(struct STRUCT_LISTBOX * list, unsigned short x, unsigned short y);
 void DEMOWinDestroyListWindow(struct STRUCT_LISTBOX * list);
 void DEMOWinListSetCursor(struct STRUCT_LISTBOX * list, int x);
-long DEMOWinListScrollList(struct STRUCT_LISTBOX * list, unsigned long dir);
-long DEMOWinListMoveCursor(struct STRUCT_LISTBOX * list, unsigned long dir);
+int DEMOWinListScrollList(struct STRUCT_LISTBOX * list, unsigned int dir);
+int DEMOWinListMoveCursor(struct STRUCT_LISTBOX * list, unsigned int dir);
 
 #endif // _DOLPHIN_DEMOWIN_H_

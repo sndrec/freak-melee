@@ -1,6 +1,6 @@
 #ifndef _DOLPHIN_CARDRDWR_H_
 #define _DOLPHIN_CARDRDWR_H_
 
-long CARDGetXferredBytes(long chan);
+int CARDGetXferredBytes(int chan);
 
 #endif // _DOLPHIN_CARDRDWR_H_

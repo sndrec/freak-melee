@@ -2,6 +2,6 @@
 #define _DOLPHIN_CARDCHECK_H_
 
 s32 CARDCheckAsync(s32 chan, CARDCallback callback);
-long CARDCheck(long chan);
+int CARDCheck(int chan);
 
 #endif // _DOLPHIN_CARDCHECK_H_

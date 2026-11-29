@@ -48,25 +48,25 @@ int EXI2_Poll(void);
 
 // ---------------------------------------------------------------------------
 //
-// AmcExiError EXI2_ReadN( void *bytes, unsigned long length );
+// AmcExiError EXI2_ReadN( void *bytes, unsigned int length );
 //
 // Description: Read length bytes and return in bytes[] array.
 //
 //     Returns: One of AMC_EXI_*.
 //
 // ---------------------------------------------------------------------------
-AmcExiError EXI2_ReadN(void* bytes, unsigned long length);
+AmcExiError EXI2_ReadN(void* bytes, unsigned int length);
 
 // ---------------------------------------------------------------------------
 //
-// AmcExiError EXI2_WriteN( const void *bytes, unsigned long length );
+// AmcExiError EXI2_WriteN( const void *bytes, unsigned int length );
 //
 // Description: Write length bytes stored in bytes[] array.
 //
 //     Returns: One of AMC_EXI_*.
 //
 // ---------------------------------------------------------------------------
-AmcExiError EXI2_WriteN(const void* bytes, unsigned long length);
+AmcExiError EXI2_WriteN(const void* bytes, unsigned int length);
 
 // ---------------------------------------------------------------------------
 //
