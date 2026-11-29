@@ -16,6 +16,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+if(NOT WIN32)
+    # Win32 compatibility headers (windows.h and friends) mapped onto POSIX.
+    include_directories(BEFORE "${CMAKE_CURRENT_SOURCE_DIR}/src/compat/linux")
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/src/compat/linux/msvc_crt.h>")
+endif()
 set(MELEE_ISO "${CMAKE_CURRENT_SOURCE_DIR}/../Super Smash Bros. Melee (USA) (v1.02).iso"
     CACHE FILEPATH "Original USA v1.02 ISO used for native asset preparation")
 if(NOT EXISTS "${MELEE_ISO}")
@@ -659,6 +664,19 @@ set(MELEE_ROLLBACK_AUDIO_STATE_SOURCES
     src/sysdolphin/baselib/audio_voice.c
     src/sysdolphin/baselib/axdriver.c
     src/sysdolphin/baselib/synth.c)
+if(NOT WIN32)
+    # These files define file-scope helpers named like libc functions.
+    foreach(clash_source
+            src/melee/ft/native_script_binding_article_combat.c
+            src/melee/ft/native_script_binding_article_reference.c
+            src/melee/ft/native_script_binding_fighter_hitboxes.c
+            src/melee/ft/native_script_binding_hitlag.c
+            src/melee/ft/native_script_binding_pose.c
+            src/melee/ft/native_script_binding_targets.c)
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${clash_source}" APPEND PROPERTY
+            COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/compat/linux/fm_clash.h")
+    endforeach()
+endif()
 set_source_files_properties(${MELEE_ROLLBACK_AUDIO_STATE_SOURCES}
     PROPERTIES COMPILE_DEFINITIONS MELEE_ROLLBACK_AUDIO_STATE=1)
 if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
@@ -2295,7 +2313,12 @@ add_test(NAME native_fighter_installed_clone_roundtrip COMMAND
 # Build it by default so source changes also refresh the playable client.
 target_link_libraries(melee_game PRIVATE yyjson melee_account_crypto aurora_main aurora_core
     LibJuice::LibJuice)
-target_link_libraries(melee_runtime PUBLIC melee_math LibJuice::LibJuice yyjson melee_account_crypto ws2_32 winhttp bcrypt crypt32 comdlg32 windowscodecs ole32 advapi32)
+target_link_libraries(melee_runtime PUBLIC melee_math LibJuice::LibJuice yyjson melee_account_crypto)
+if(WIN32)
+    target_link_libraries(melee_runtime PUBLIC ws2_32 winhttp bcrypt crypt32 comdlg32 windowscodecs ole32 advapi32)
+else()
+    target_link_libraries(melee_runtime PUBLIC m dl)
+endif()
 target_link_libraries(melee_game PRIVATE ZLIB::ZLIB)
 target_link_libraries(melee_runtime PUBLIC ZLIB::ZLIB)
 
@@ -2327,7 +2350,11 @@ target_include_directories(melee_native PRIVATE src extern/dolphin/include)
 target_compile_definitions(melee_native PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_link_libraries(melee_native PRIVATE aurora_main melee_runtime aurora_os aurora_gx
     aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-target_link_options(melee_native PRIVATE "LINKER:/errorlimit:0" "LINKER:/opt:ref")
+if(WIN32)
+    target_link_options(melee_native PRIVATE "LINKER:/errorlimit:0" "LINKER:/opt:ref")
+else()
+    target_link_options(melee_native PRIVATE "LINKER:-T,${CMAKE_CURRENT_SOURCE_DIR}/tools/linux/mstate.ld")
+endif()
 include(cmake/NativeOptimization.cmake)
 aurora_copy_runtime_dlls(melee_native)
 file(GENERATE OUTPUT "$<TARGET_FILE_DIR:melee_native>/native_release_runtime.txt"

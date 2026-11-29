@@ -16,7 +16,7 @@ namespace {
     unsigned char* png;
     unsigned char* pixels;
     unsigned short width, height;
-    unsigned bytes, index;
+    unsigned bytes, tile_index;
     NativeCssTile tile;
     bool placing;
 }
@@ -55,12 +55,12 @@ bool nativeHubStartupStamp_BeginPlacement()
 {
     const NativeCssLayout* layout = nativeCssOriginal_Layout();
     if (!layout || !nativeCssOriginal_CanEdit() || !png) return false;
-    index = layout->count;
+    tile_index = layout->count;
     tile = NativeCssTile{};
     tile.fighter_package_id = nativeHubStartup.fighter_id;
     tile.x = 450; tile.y = 280; tile.width = 92; tile.height = 120;
-    if (!nativeCssOriginal_PreviewTile(index, &tile)) return false;
-    nativeCssOriginal_SetPortrait(index, png, bytes, nativeHubStartup.tile_name);
+    if (!nativeCssOriginal_PreviewTile(tile_index, &tile)) return false;
+    nativeCssOriginal_SetPortrait(tile_index, png, bytes, nativeHubStartup.tile_name);
     hub.pointer_x = (tile.x + tile.width * .5f) * .64f;
     hub.pointer_y = (tile.y + tile.height * .5f) * .48f;
     placing = true;
@@ -75,7 +75,7 @@ void nativeHubStartupStamp_Move()
     float top = std::clamp(hub.pointer_y - tile.height * .24f, t, b - tile.height * .48f);
     tile.x = uint16_t(std::lround(left / .64f));
     tile.y = uint16_t(std::lround(top / .48f));
-    nativeCssOriginal_PreviewTile(index, &tile);
+    nativeCssOriginal_PreviewTile(tile_index, &tile);
 }
 
 bool nativeHubStartupStamp_Place()
@@ -116,6 +116,6 @@ void nativeHubStartupStamp_DrawCss(Mtx view)
 void nativeHubStartupStamp_Inspect()
 {
     std::fprintf(stderr, "[hub-inspect] startup-stamp placing=%d index=%u xy=%u,%u size=%u,%u name=%s draft=%s\n",
-        placing, index, tile.x, tile.y, tile.width, tile.height, nativeHubStartup.tile_name, nativeHubStartup.draft);
+        placing, tile_index, tile.x, tile.y, tile.width, tile.height, nativeHubStartup.tile_name, nativeHubStartup.draft);
 }
 bool nativeHubStartupStamp_IsPlacing(void) { return placing; }

@@ -187,7 +187,7 @@ void nativeHubNews_Ticker()
     const float text_width = nativeMenuFont_Width(NativeMenuFont_MenuCaption, text, 12);
     const float period = std::max(width, text_width) + 55;
     if (ticker_time)
-        ticker_offset = std::fmod(ticker_offset + std::min(100ULL, now - ticker_time) * .024f, period);
+        ticker_offset = std::fmod(ticker_offset + std::min<uint64_t>(100, now - ticker_time) * .024f, period);
     ticker_time = now;
     nativeMenuFont_Clip(x, x + width, 16);
     nativeMenuPaint_Text(text, x + 16 - ticker_offset, y + 4, text_width + 1, 12, gold, NativeMenuFont_MenuCaption);

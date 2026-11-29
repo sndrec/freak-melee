@@ -74,7 +74,7 @@ static bool allocation_in_tracked_region(void* memory, size_t size)
     return false;
 }
 
-static void visit_allocation(void* memory, unsigned long size)
+static void visit_allocation(void* memory, unsigned int size)
 {
     if (!allocation_in_tracked_region(memory, size)) {
         return;

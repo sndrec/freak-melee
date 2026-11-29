@@ -1,3 +1,4 @@
+#ifdef _WIN32
 #include "native_workshop_connection_security.h"
 #include <algorithm>
 #include <cstring>
@@ -185,3 +186,5 @@ void shutdown(Server& s)
     s.buffer.clear();
 }
 }
+
+#endif

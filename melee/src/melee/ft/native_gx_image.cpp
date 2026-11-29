@@ -1,5 +1,15 @@
+#ifdef _WIN32
 #include <wincodec.h>
 #include <wrl/client.h>
+#else
+#include <windows.h>
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#define STBI_NO_STDIO
+#define STBI_NO_LINEAR
+#include "../../../extern/stb/stb_image.h"
+#endif
 #include <malloc.h>
 #include <cstdlib>
 #include <cstring>
@@ -40,6 +50,7 @@ static bool prepare_png(const BYTE*& bytes, unsigned& size, std::unique_ptr<BYTE
     return true;
 }
 
+#ifdef _WIN32
 extern "C" unsigned char* nativeImage_DecodeRGBA(
     const unsigned char* encoded, unsigned size, unsigned short* out_width,
     unsigned short* out_height)
@@ -92,6 +103,35 @@ extern "C" unsigned char* nativeImage_DecodeRGBA(
     *out_height = static_cast<unsigned short>(height);
     return rgba;
 }
+
+#else
+extern "C" unsigned char* nativeImage_DecodeRGBA(
+    const unsigned char* encoded, unsigned size, unsigned short* out_width,
+    unsigned short* out_height)
+{
+    if (!encoded || size < 3 || size > 8 * 1024 * 1024 || !out_width || !out_height)
+        return nullptr;
+    const bool jpeg = encoded[0] == 0xff && encoded[1] == 0xd8 && encoded[2] == 0xff;
+    std::unique_ptr<BYTE[]> filtered;
+    if (!jpeg && !prepare_png(encoded, size, filtered)) return nullptr;
+    int width = 0, height = 0, channels = 0;
+    unsigned char* decoded = stbi_load_from_memory(encoded, int(size), &width, &height, &channels, 4);
+    if (!decoded) return nullptr;
+    if (width <= 0 || width > 1024 || height <= 0 || height > 1024) {
+        stbi_image_free(decoded);
+        return nullptr;
+    }
+    const size_t bytes = size_t(width) * height * 4;
+    auto* rgba = static_cast<unsigned char*>(malloc(bytes));
+    if (rgba) memcpy(rgba, decoded, bytes);
+    stbi_image_free(decoded);
+    if (!rgba) return nullptr;
+    *out_width = static_cast<unsigned short>(width);
+    *out_height = static_cast<unsigned short>(height);
+    return rgba;
+}
+
+#endif
 
 extern "C" unsigned char* nativeGxImage_Decode(
     const unsigned char* encoded, unsigned size, unsigned short* out_width,

@@ -42,7 +42,7 @@
 #include <sysdolphin/baselib/gobjproc.h>
 #include <sysdolphin/baselib/random.h>
 
-/* 07121C */ static void ftAction_8007121C(Fighter_GObj* gobj,
+/* 07121C */ void ftAction_8007121C(Fighter_GObj* gobj,
                                            CommandInfo* cmd);
 /* 0715EC */ static void ftAction_800715EC(Fighter_GObj* gobj,
                                            CommandInfo* cmd);

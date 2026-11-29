@@ -1,4 +1,5 @@
 #include "native_fighter_sources.h"
+#include <cstring>
 
 #ifdef MELEE_NATIVE
 

@@ -26,7 +26,7 @@ namespace {
 NativeFeedbackDraft draft;
 NativeCommunityUpload upload;
 NativeCommunityReceipt receipt;
-bool open, online, context_ready, context_complete, submitted, sending, completed, old_cursor;
+bool is_open, online, context_ready, context_complete, submitted, sending, completed, old_cursor;
 bool suppressed_keys[SDL_SCANCODE_COUNT];
 unsigned suppressed_mouse;
 unsigned shown_revision;
@@ -46,7 +46,7 @@ void close(bool discard)
         release.button.button = Uint8(button); aurora::rmlui::handle_event(release);
     }
     nativeFeedbackView_Close(); aurora_release_presented_capture(draft.image.capture_id);
-    nativeFeedbackInput_SetOpen(false); open = false;
+    nativeFeedbackInput_SetOpen(false); is_open = false;
     if (!old_cursor) SDL_HideCursor();
     if (!online) {
         HSD_PadFlushQueue(HSD_PAD_FLUSH_QUEUE_THROWAWAY);
@@ -107,7 +107,7 @@ void send()
 
 extern "C" bool nativeFeedback_Open(void)
 {
-    if (open) return false;
+    if (is_open) return false;
     receipt = {};
     if (!NativeFeedbackCapture::create(draft, upload, true, context_complete)) return false;
     context_ready = draft.context_file.valid || NativeFeedbackCapture::fallback(draft, upload);
@@ -124,25 +124,25 @@ extern "C" bool nativeFeedback_Open(void)
     submitted = sending = completed = false; shown_revision = 0;
     old_cursor = SDL_CursorVisible(); SDL_ShowCursor();
     nativeHub_ReleasePointer(); nativeCssInteraction_CancelPointer();
-    open = true; nativeFeedbackInput_SetOpen(true); aurora_set_capture_backdrop(true);
+    is_open = true; nativeFeedbackInput_SetOpen(true); aurora_set_capture_backdrop(true);
     return true;
 }
-extern "C" bool nativeFeedback_IsOpen(void) { return open; }
-extern "C" bool nativeFeedback_PausesSimulation(void) { return open && !online; }
+extern "C" bool nativeFeedback_IsOpen(void) { return is_open; }
+extern "C" bool nativeFeedback_PausesSimulation(void) { return is_open && !online; }
 extern "C" bool nativeFeedback_Event(const SDL_Event* event)
 {
     if (!event) return false;
     if (event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_KEY_UP) {
         const unsigned code = unsigned(event->key.scancode);
         if (code < SDL_SCANCODE_COUNT) {
-            if (!open && suppressed_keys[code]) {
+            if (!is_open && suppressed_keys[code]) {
                 if (event->type == SDL_EVENT_KEY_UP) suppressed_keys[code] = false;
                 return true;
             }
-            if (open) suppressed_keys[code] = event->type == SDL_EVENT_KEY_DOWN;
+            if (is_open) suppressed_keys[code] = event->type == SDL_EVENT_KEY_DOWN;
         }
         if (event->type == SDL_EVENT_KEY_DOWN && event->key.scancode == SDL_SCANCODE_F2) {
-            if (!event->key.repeat && !open && !nativeFeedback_Open())
+            if (!event->key.repeat && !is_open && !nativeFeedback_Open())
                 std::fprintf(stderr, "[feedback] Could not capture the displayed interface.\n");
             if (code < SDL_SCANCODE_COUNT) suppressed_keys[code] = true;
             return true;
@@ -150,16 +150,16 @@ extern "C" bool nativeFeedback_Event(const SDL_Event* event)
     }
     if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP) {
         const unsigned mask = SDL_BUTTON_MASK(event->button.button);
-        if (!open && (suppressed_mouse & mask)) {
+        if (!is_open && (suppressed_mouse & mask)) {
             if (event->type == SDL_EVENT_MOUSE_BUTTON_UP) suppressed_mouse &= ~mask;
             return true;
         }
-        if (open) {
+        if (is_open) {
             if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) suppressed_mouse |= mask;
             else suppressed_mouse &= ~mask;
         }
     }
-    if (!open) return false;
+    if (!is_open) return false;
     const bool input = (event->type >= SDL_EVENT_KEY_DOWN && event->type <= SDL_EVENT_KEYBOARD_REMOVED) ||
         (event->type >= SDL_EVENT_MOUSE_MOTION && event->type <= SDL_EVENT_MOUSE_REMOVED) ||
         (event->type >= SDL_EVENT_FINGER_DOWN && event->type <= SDL_EVENT_FINGER_CANCELED);
@@ -177,7 +177,7 @@ extern "C" bool nativeFeedback_Event(const SDL_Event* event)
 }
 extern "C" void nativeFeedback_Update(void)
 {
-    if (!open) return;
+    if (!is_open) return;
     collect_image();
     nativeFeedbackView_Update();
     switch (nativeFeedbackView_Action()) {
@@ -204,4 +204,4 @@ extern "C" void nativeFeedback_Update(void)
         }
     }
 }
-extern "C" void nativeFeedback_Shutdown(void) { if (open) close(false); }
+extern "C" void nativeFeedback_Shutdown(void) { if (is_open) close(false); }

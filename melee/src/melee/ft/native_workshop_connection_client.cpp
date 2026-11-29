@@ -1,3 +1,4 @@
+#ifdef _WIN32
 #include "native_workshop_connection_security.h"
 #include <algorithm>
 #include <cstdlib>
@@ -125,3 +126,5 @@ bool request(const std::string& instance, const char* method, yyjson_val* argume
     return reply.ok;
 }
 }
+
+#endif

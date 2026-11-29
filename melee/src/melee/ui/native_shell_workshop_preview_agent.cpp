@@ -1,3 +1,5 @@
+#include <atomic>
+#include <memory>
 #include "native_shell_workshop_preview_agent.h"
 #include "native_shell_workshop_editor_internal.h"
 #include "native_shell_workshop_model_internal.h"

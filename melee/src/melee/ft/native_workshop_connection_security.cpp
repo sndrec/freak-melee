@@ -1,3 +1,4 @@
+#ifdef _WIN32
 #include "native_workshop_connection_security.h"
 #include <bcrypt.h>
 #include <sddl.h>
@@ -57,3 +58,5 @@ PSECURITY_DESCRIPTOR owner_descriptor()
     return result;
 }
 }
+
+#endif

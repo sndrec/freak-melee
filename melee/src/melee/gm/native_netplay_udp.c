@@ -7,7 +7,9 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
+#ifdef _WIN32
 #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
 
 enum {
     MAX_RECEIVE_PACKETS_PER_POLL = 64,

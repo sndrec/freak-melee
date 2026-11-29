@@ -1,6 +1,7 @@
 #ifndef _DOLPHIN_AR_H_
 #define _DOLPHIN_AR_H_
 
+#include <stdint.h>
 #include <dolphin/types.h>
 
 struct ARQRequest;

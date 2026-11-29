@@ -1,7 +1,14 @@
 #if defined(MELEE_NATIVE)
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <errno.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#endif
 
 #include "dbnativecontrol.h"
 #include "dbnativecontrol_protocol.h"
@@ -34,7 +41,13 @@ typedef struct DbNativePadState {
     bool active;
 } DbNativePadState;
 
+#ifdef _WIN32
 static HANDLE control_channel = INVALID_HANDLE_VALUE;
+#else
+// Linux: a datagram Unix socket stands in for the Windows mailslot.
+static int control_channel = -1;
+static char control_path[108];
+#endif
 static DbNativePadState virtual_pads[PAD_MAX_CONTROLLERS];
 static struct { SDL_JoystickID id; SDL_Gamepad* gamepad; } devices[4];
 
@@ -237,6 +250,7 @@ static void apply_message(const DbNativeControlMessage* message)
     }
 }
 
+#ifdef _WIN32
 void dbNativeControl_Init(void)
 {
     char channel[DB_NATIVE_CONTROL_CHANNEL_BYTES];
@@ -280,6 +294,54 @@ void dbNativeControl_Poll(void)
         apply_message(&message);
     }
 }
+#else
+void dbNativeControl_Init(void)
+{
+    char channel[DB_NATIVE_CONTROL_CHANNEL_BYTES];
+    const char* id = getenv("FREAK_MELEE_CONTROL_ID");
+    if (!dbNativeControl_FormatChannel(channel, id)) {
+        OSReport("Invalid FREAK_MELEE_CONTROL_ID; native control disabled\n");
+        return;
+    }
+    const char* runtime = getenv("XDG_RUNTIME_DIR");
+    snprintf(control_path, sizeof(control_path), "%s/freak-melee-%s.sock",
+             runtime && *runtime ? runtime : "/tmp", id);
+    struct sockaddr_un address = { .sun_family = AF_UNIX };
+    if (strlen(control_path) >= sizeof(address.sun_path)) {
+        OSReport("Native control path too long\n");
+        return;
+    }
+    strcpy(address.sun_path, control_path);
+    unlink(control_path);
+    control_channel = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (control_channel < 0 ||
+        bind(control_channel, (struct sockaddr*) &address, sizeof(address)) != 0)
+    {
+        OSReport("Native control channel unavailable (%d)\n", errno);
+        if (control_channel >= 0) close(control_channel);
+        control_channel = -1;
+        return;
+    }
+    chmod(control_path, 0600);
+    OSReport("Native control channel ready: %s\n", control_path);
+}
+
+void dbNativeControl_Poll(void)
+{
+    if (control_channel < 0) {
+        return;
+    }
+    for (;;) {
+        DbNativeControlMessage message;
+        ssize_t got = recv(control_channel, &message, sizeof(message), 0);
+        if (got != (ssize_t) sizeof(message)) {
+            if (got >= 0) continue;  // wrong-size datagram: drop it
+            return;
+        }
+        apply_message(&message);
+    }
+}
+#endif
 
 void dbNativeControl_OnInputSample(void)
 {
@@ -304,10 +366,18 @@ void dbNativeControl_Shutdown(void)
         devices[i].gamepad=NULL; devices[i].id=0;
     }
     PADClearAllVirtualStatus();
+#ifdef _WIN32
     if (control_channel != INVALID_HANDLE_VALUE) {
         CloseHandle(control_channel);
         control_channel = INVALID_HANDLE_VALUE;
     }
+#else
+    if (control_channel >= 0) {
+        close(control_channel);
+        unlink(control_path);
+        control_channel = -1;
+    }
+#endif
     for (u32 port = 0; port < PAD_MAX_CONTROLLERS; ++port) {
         virtual_pads[port].active = false;
         virtual_pads[port].remaining_frames = 0;

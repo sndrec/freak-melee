@@ -28,6 +28,17 @@ static uint64_t hash_u64(uint64_t hash, uint64_t value)
     return hash;
 }
 
+#ifndef _WIN32
+extern char __executable_start;
+extern char _end;
+static NativeRollbackImageRange executable_image(void)
+{
+    return (NativeRollbackImageRange){
+        .start = (uintptr_t) &__executable_start,
+        .size = (size_t) (&_end - &__executable_start),
+    };
+}
+#else
 static NativeRollbackImageRange executable_image(void)
 {
     HMODULE module = GetModuleHandleW(NULL);
@@ -50,6 +61,7 @@ static NativeRollbackImageRange executable_image(void)
         .size = nt->OptionalHeader.SizeOfImage,
     };
 }
+#endif
 
 static bool address_offset(uintptr_t address, const void* memory, size_t size,
                            uintptr_t* offset)

@@ -4,11 +4,20 @@
 
 #include <stdint.h>
 
+#ifdef _WIN32
 #pragma section(".mstate$a", read, write)
 #pragma section(".mstate$z", read, write)
 
 __declspec(allocate(".mstate$a")) static uint8_t rollback_state_begin;
 __declspec(allocate(".mstate$z")) static uint8_t rollback_state_end;
+#else
+// Bounds come from tools/linux/mstate.ld, which gathers the .mstate$m input
+// sections into one output section.
+extern uint8_t fm_mstate_begin;
+extern uint8_t fm_mstate_end;
+#define rollback_state_begin (*(uint8_t*) (&fm_mstate_begin - 1))
+#define rollback_state_end fm_mstate_end
+#endif
 
 size_t nativeRollbackState_GetGlobalRegions(NativeRollbackStateRegion* regions,
                                              size_t capacity)

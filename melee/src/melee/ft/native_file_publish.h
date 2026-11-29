@@ -23,4 +23,12 @@ bool nativeFile_PublishLocal(const char* path, const void* bytes, size_t size,
 void nativeFile_RemoveOwned(const char* path, const NativeFileIdentity* identity);
 #ifdef __cplusplus
 }
+#ifndef _WIN32
+// POSIX std::filesystem paths are narrow.
+inline NativeFileResult nativeFile_PublishWide(const char* path, const void* bytes, size_t size,
+                                               NativeFileExisting existing, NativeFileIdentity* identity)
+{
+    return nativeFile_PublishLocal(path, bytes, size, existing, identity) ? NATIVE_FILE_PUBLISHED : NATIVE_FILE_FAILED;
+}
+#endif
 #endif
