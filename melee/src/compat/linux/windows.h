@@ -653,8 +653,14 @@ FMWIN_INLINE BOOL fmwin_move(const char* from, const char* to, DWORD flags)
     if (flags & MOVEFILE_REPLACE_EXISTING) {
         r = rename(a, b);
     } else {
-        r = link(a, b);
-        if (r == 0) r = unlink(a);
+        // Atomic no-replace rename; unlike link(), it also moves directories.
+        r = renameat2(AT_FDCWD, a, AT_FDCWD, b, RENAME_NOREPLACE);
+        if (r != 0 && (errno == EINVAL || errno == ENOSYS)) {
+            // Filesystem without RENAME_NOREPLACE: a hard link keeps the
+            // no-replace guarantee for files.
+            r = link(a, b);
+            if (r == 0) r = unlink(a);
+        }
     }
     int e = errno;
     free(a);
