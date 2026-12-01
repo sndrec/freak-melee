@@ -149,4 +149,8 @@ template <size_t N> static inline errno_t wcscpy_s(wchar_t (&dst)[N], const wcha
 #define swprintf_s fmwin_swprintf_s
 #endif
 #endif
+// The MSVC CRT can switch its libm to FMA3 code paths. glibc has no such
+// switch (and the simulation uses core-math anyway), so report it as off.
+static inline int _get_FMA3_enable(void) { return 0; }
+static inline int _set_FMA3_enable(int flag) { (void) flag; return 0; }
 #endif

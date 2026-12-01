@@ -130,10 +130,16 @@ typedef DWORD LCID;
 #define ERROR_INVALID_PASSWORD 86
 #define ERROR_BAD_NET_RESP 58
 
+// One per thread for the whole process (defined in fmwin_compat.c), so an error
+// set in one translation unit is visible to GetLastError in another.
+#ifdef __cplusplus
+extern "C" __thread DWORD fmwin_last_error;
+#else
+extern __thread DWORD fmwin_last_error;
+#endif
 static inline DWORD* fmwin_last_error_slot(void)
 {
-    static _Thread_local DWORD value;
-    return &value;
+    return &fmwin_last_error;
 }
 FMWIN_INLINE DWORD GetLastError(void) { return *fmwin_last_error_slot(); }
 FMWIN_INLINE void SetLastError(DWORD value) { *fmwin_last_error_slot() = value; }

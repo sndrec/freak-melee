@@ -1,6 +1,5 @@
-// WinHTTP stub: URL cracking works, but no network transport is implemented on Linux
-// yet. Session creation fails, so online features (signaling, news, uploads) report
-// failure instead of crashing. TODO: back this with libcurl (HTTP + WebSocket).
+// WinHTTP for Linux: the subset Freak Melee uses, backed by libcurl
+// (src/compat/linux/fmwin_winhttp.c). URL cracking stays inline here.
 #ifndef FREAK_MELEE_LINUX_WINHTTP_H
 #define FREAK_MELEE_LINUX_WINHTTP_H
 #include <windows.h>
@@ -73,36 +72,44 @@ typedef void (CALLBACK* WINHTTP_STATUS_CALLBACK)(HINTERNET, DWORD_PTR, DWORD, LP
 #define WINHTTP_CALLBACK_FLAG_HANDLES 0x00000600
 #define WINHTTP_CALLBACK_FLAG_ALL_COMPLETIONS 0x07FF0000
 
-static inline HINTERNET WinHttpOpen(const WCHAR* agent, DWORD access, const WCHAR* proxy, const WCHAR* bypass, DWORD flags)
-{
-    (void) agent; (void) access; (void) proxy; (void) bypass; (void) flags;
-    SetLastError(ERROR_NOT_ENOUGH_MEMORY);
-    return NULL;
+#define ERROR_WINHTTP_HEADER_NOT_FOUND 12150
+#define ERROR_WINHTTP_INCORRECT_HANDLE_STATE 12019
+#define ERROR_WINHTTP_CANNOT_CONNECT 12029
+#define ERROR_WINHTTP_TIMEOUT 12002
+#define ERROR_WINHTTP_SECURE_FAILURE 12175
+#define ERROR_WINHTTP_NAME_NOT_RESOLVED 12007
+#define ERROR_WINHTTP_CONNECTION_ERROR 12030
+
+// Implemented in fmwin_winhttp.c on top of libcurl. Requests run synchronously
+// inside WinHttpReceiveResponse; WebSocket handles get a worker thread that
+// delivers completions through the status callback, as async WinHTTP does.
+#ifdef __cplusplus
+extern "C" {
+#endif
+HINTERNET WinHttpOpen(const WCHAR* agent, DWORD access, const WCHAR* proxy, const WCHAR* bypass, DWORD flags);
+BOOL WinHttpCloseHandle(HINTERNET h);
+BOOL WinHttpSetTimeouts(HINTERNET h, int resolve, int connect, int send, int receive);
+BOOL WinHttpSetOption(HINTERNET h, DWORD option, void* value, DWORD size);
+WINHTTP_STATUS_CALLBACK WinHttpSetStatusCallback(HINTERNET h, WINHTTP_STATUS_CALLBACK cb, DWORD flags, DWORD_PTR reserved);
+HINTERNET WinHttpConnect(HINTERNET session, const WCHAR* host, INTERNET_PORT port, DWORD reserved);
+HINTERNET WinHttpOpenRequest(HINTERNET connection, const WCHAR* verb, const WCHAR* object, const WCHAR* version,
+                             const WCHAR* referrer, const WCHAR** types, DWORD flags);
+BOOL WinHttpAddRequestHeaders(HINTERNET request, const WCHAR* headers, DWORD length, DWORD modifiers);
+BOOL WinHttpSendRequest(HINTERNET request, const WCHAR* headers, DWORD headers_length, void* data, DWORD data_length,
+                        DWORD total_length, DWORD_PTR context);
+BOOL WinHttpReceiveResponse(HINTERNET request, void* reserved);
+BOOL WinHttpQueryHeaders(HINTERNET request, DWORD level, const WCHAR* name, void* buffer, DWORD* length, DWORD* index);
+BOOL WinHttpQueryDataAvailable(HINTERNET request, DWORD* available);
+BOOL WinHttpReadData(HINTERNET request, void* buffer, DWORD size, DWORD* read);
+BOOL WinHttpWriteData(HINTERNET request, const void* buffer, DWORD size, DWORD* written);
+HINTERNET WinHttpWebSocketCompleteUpgrade(HINTERNET request, DWORD_PTR context);
+DWORD WinHttpWebSocketSend(HINTERNET socket, WINHTTP_WEB_SOCKET_BUFFER_TYPE type, void* buffer, DWORD size);
+DWORD WinHttpWebSocketReceive(HINTERNET socket, void* buffer, DWORD size, DWORD* read, WINHTTP_WEB_SOCKET_BUFFER_TYPE* type);
+DWORD WinHttpWebSocketShutdown(HINTERNET socket, unsigned short status, void* reason, DWORD reason_length);
+DWORD WinHttpWebSocketQueryCloseStatus(HINTERNET socket, unsigned short* status, void* reason, DWORD capacity, DWORD* length);
+#ifdef __cplusplus
 }
-static inline BOOL WinHttpCloseHandle(HINTERNET h) { (void) h; return TRUE; }
-static inline BOOL WinHttpSetTimeouts(HINTERNET h, int a, int b, int c, int d) { (void) h; (void) a; (void) b; (void) c; (void) d; return FALSE; }
-static inline BOOL WinHttpSetOption(HINTERNET h, DWORD o, void* v, DWORD n) { (void) h; (void) o; (void) v; (void) n; return FALSE; }
-static inline WINHTTP_STATUS_CALLBACK WinHttpSetStatusCallback(HINTERNET h, WINHTTP_STATUS_CALLBACK cb, DWORD f, DWORD_PTR r)
-{ (void) h; (void) cb; (void) f; (void) r; return WINHTTP_INVALID_STATUS_CALLBACK; }
-static inline HINTERNET WinHttpConnect(HINTERNET s, const WCHAR* host, INTERNET_PORT port, DWORD r) { (void) s; (void) host; (void) port; (void) r; return NULL; }
-static inline HINTERNET WinHttpOpenRequest(HINTERNET c, const WCHAR* verb, const WCHAR* obj, const WCHAR* ver, const WCHAR* ref, const WCHAR** types, DWORD flags)
-{ (void) c; (void) verb; (void) obj; (void) ver; (void) ref; (void) types; (void) flags; return NULL; }
-static inline BOOL WinHttpAddRequestHeaders(HINTERNET r, const WCHAR* h, DWORD n, DWORD m) { (void) r; (void) h; (void) n; (void) m; return FALSE; }
-static inline BOOL WinHttpSendRequest(HINTERNET r, const WCHAR* h, DWORD hn, void* d, DWORD dn, DWORD total, DWORD_PTR ctx)
-{ (void) r; (void) h; (void) hn; (void) d; (void) dn; (void) total; (void) ctx; return FALSE; }
-static inline BOOL WinHttpReceiveResponse(HINTERNET r, void* x) { (void) r; (void) x; return FALSE; }
-static inline BOOL WinHttpQueryHeaders(HINTERNET r, DWORD level, const WCHAR* name, void* buf, DWORD* len, DWORD* idx)
-{ (void) r; (void) level; (void) name; (void) buf; (void) len; (void) idx; return FALSE; }
-static inline BOOL WinHttpQueryDataAvailable(HINTERNET r, DWORD* n) { (void) r; (void) n; return FALSE; }
-static inline BOOL WinHttpReadData(HINTERNET r, void* buf, DWORD n, DWORD* got) { (void) r; (void) buf; (void) n; (void) got; return FALSE; }
-static inline BOOL WinHttpWriteData(HINTERNET r, const void* buf, DWORD n, DWORD* put) { (void) r; (void) buf; (void) n; (void) put; return FALSE; }
-static inline HINTERNET WinHttpWebSocketCompleteUpgrade(HINTERNET r, DWORD_PTR ctx) { (void) r; (void) ctx; return NULL; }
-static inline DWORD WinHttpWebSocketSend(HINTERNET s, WINHTTP_WEB_SOCKET_BUFFER_TYPE t, void* b, DWORD n) { (void) s; (void) t; (void) b; (void) n; return ERROR_INVALID_PARAMETER; }
-static inline DWORD WinHttpWebSocketReceive(HINTERNET s, void* b, DWORD n, DWORD* got, WINHTTP_WEB_SOCKET_BUFFER_TYPE* t)
-{ (void) s; (void) b; (void) n; (void) got; (void) t; return ERROR_INVALID_PARAMETER; }
-static inline DWORD WinHttpWebSocketShutdown(HINTERNET s, unsigned short status, void* reason, DWORD n) { (void) s; (void) status; (void) reason; (void) n; return ERROR_INVALID_PARAMETER; }
-static inline DWORD WinHttpWebSocketQueryCloseStatus(HINTERNET s, unsigned short* status, void* reason, DWORD cap, DWORD* n)
-{ (void) s; (void) status; (void) reason; (void) cap; (void) n; return ERROR_INVALID_PARAMETER; }
+#endif
 
 // Splits scheme://host[:port]/path?extra into pointers within the input.
 static inline BOOL WinHttpCrackUrl(const WCHAR* url, DWORD len, DWORD flags, URL_COMPONENTS* c)

@@ -85,6 +85,10 @@ else()
     target_compile_options(melee_math PRIVATE -ffp-contract=off -frounding-math)
     set(NATIVE_MATH_COMPILE_OPTIONS "SHELL:-include \"${NATIVE_MATH_BUILD_HEADER}\"")
 endif()
+if(NOT WIN32)
+    # core-math leans on libm for fma/floor/fenv; MSVC's CRT links that implicitly.
+    target_link_libraries(melee_math PUBLIC m)
+endif()
 add_executable(native_math_test tests/native/native_math_test.c)
 target_include_directories(native_math_test PRIVATE src)
 target_compile_options(native_math_test PRIVATE ${NATIVE_MATH_COMPILE_OPTIONS})
@@ -2965,7 +2969,11 @@ if(NOT WIN32)
     # Keep last so it sees every executable above. Each one gets the compat
     # layer's out-of-line state, and --wrap=fopen routes direct fopen calls
     # through its '\' to '/' conversion (src/compat/linux/fmwin_compat.c).
-    add_library(fmwin_compat OBJECT src/compat/linux/fmwin_compat.c)
+    # WinHTTP (HTTP + WebSocket) is implemented on libcurl, 7.86+ for WebSockets.
+    find_package(CURL 7.86 REQUIRED)
+    add_library(fmwin_compat OBJECT src/compat/linux/fmwin_compat.c
+        src/compat/linux/fmwin_winhttp.c)
+    target_link_libraries(fmwin_compat PUBLIC CURL::libcurl)
     get_property(_native_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
     foreach(_target IN LISTS _native_targets)
         get_target_property(_type ${_target} TYPE)

@@ -5,6 +5,8 @@
 #include <string.h>
 #include <windows.h>
 
+__thread DWORD fmwin_last_error;
+
 // Native code builds paths with '\' separators. The Win32 file functions in
 // windows.h convert them; executables link with --wrap=fopen so that direct
 // fopen/std::fopen calls get the same conversion.
