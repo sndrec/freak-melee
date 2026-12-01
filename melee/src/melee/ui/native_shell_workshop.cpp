@@ -11,6 +11,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <commdlg.h>
 
 #include "native_shell.h"
@@ -587,7 +588,7 @@ bool prepare_build(NativeAuthoring::Reply& report)
         image = std::string(active_family.paths[0]) + "/portrait.png";
         if (GetFileAttributesA(image.c_str()) == INVALID_FILE_ATTRIBUTES) {
             char executable[32768]; DWORD length = GetModuleFileNameA(nullptr, executable, sizeof(executable));
-            char* end = length && length < sizeof(executable) ? std::strrchr(executable, '\\') : nullptr;
+            char* end = length && length < sizeof(executable) ? nativePaths_LastSeparator(executable) : nullptr;
             if (!end) { report.fail("portrait_unavailable", "Could not locate the installed default portrait."); return false; }
             image.assign(executable, end + 1); image += "ui/workshop_draft_portrait.png";
         }

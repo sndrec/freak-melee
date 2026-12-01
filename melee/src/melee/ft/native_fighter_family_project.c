@@ -10,16 +10,14 @@
 #include <melee/ft/native_fighter_parameters.h>
 #include <melee/ft/native_fighter_cpu.h>
 #include <melee/ft/native_source_package.h>
+#include <melee/gm/native_paths.h>
 
 bool nativeFighterFamilyProject_LocalRoot(char* path, size_t capacity)
 {
-    char app_data[512], parent[512];
-    DWORD length = GetEnvironmentVariableA("LOCALAPPDATA", app_data, sizeof(app_data));
-    if (path == NULL || capacity == 0 || length == 0 || length >= sizeof(app_data))
+    char parent[512];
+    if (path == NULL || capacity == 0 || !nativePaths_DataRoot(parent, sizeof(parent)))
         return false;
-    int n = snprintf(parent, sizeof(parent), "%s\\Freak Melee", app_data);
-    if (n <= 0 || n >= sizeof(parent)) return false;
-    n = snprintf(path, capacity, "%s\\projects", parent);
+    int n = snprintf(path, capacity, "%s\\projects", parent);
     if (n <= 0 || (size_t)n >= capacity) return false;
     if (!CreateDirectoryA(parent, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
         return false;

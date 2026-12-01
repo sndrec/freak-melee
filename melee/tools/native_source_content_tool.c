@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static bool read(const char* path,uint8_t** output,size_t* bytes)
+static bool read_whole_file(const char* path,uint8_t** output,size_t* bytes)
 {
     FILE* file=fopen(path,"rb");if(!file)return false;
     bool ok=fseek(file,0,SEEK_END)==0;long size=ok?ftell(file):-1;ok=ok&&size>0&&size<=NATIVE_CONTENT_MAX_PACKAGE_BYTES&&fseek(file,0,SEEK_SET)==0;
@@ -35,7 +35,7 @@ int nativeSourceContentTool_Check(const char* path,const char* source_path,bool 
     NativeFighterProject project;
     uint8_t* source=NULL;size_t size=0;
     if(!nativeFighterProject_Open(path,&project)){fputs("Source member draft needs valid assets.fma and copied DATs.\n",stderr);return 1;}
-    bool checked=read(source_path,&source,&size)&&nativeFighterProject_CheckSource(&project,
+    bool checked=read_whole_file(source_path,&source,&size)&&nativeFighterProject_CheckSource(&project,
         (const char*)source,size,(const char*)project.parameter_text,project.parameter_size,0,&report);
     bool ok=checked&&report.accepted;
     if(ok&&commit)ok=save(path,source,size);
@@ -53,7 +53,7 @@ int nativeSourceContentTool_Package(const char* cache,const char* path,const cha
 {
     NativeFighterFamilyProject project;uint8_t* portrait=NULL,*packet=NULL;size_t portrait_bytes=0,packet_bytes=0;NativeContentId id;
     if(!nativeFighterFamilyProject_Open(path,&project)){fputs("Could not open a complete source draft.\n",stderr);return 1;}
-    bool ok=read(portrait_path,&portrait,&portrait_bytes)&&
+    bool ok=read_whole_file(portrait_path,&portrait,&portrait_bytes)&&
         nativeFighterFamilyProject_Build(&project,portrait,portrait_bytes,&packet,&packet_bytes,&id)&&nativeContentStore_Cache(cache,packet,packet_bytes,NULL,&id);
     if(ok){char hex[65];nativeContentStore_IdHex(&id,hex);printf("Cached source fighter %s (%zu bytes).\n",hex,packet_bytes);}
     else fputs("Source draft facts/assets/FMS, portrait or cache validation failed; no native-module fallback.\n",stderr);

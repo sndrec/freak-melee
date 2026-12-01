@@ -82,10 +82,19 @@ void preloadState(GameModeState* state)
 #endif
         break;
     case GS_CSS:
+#ifdef MELEE_NATIVE
+        // 64-bit text objects and block headers outgrow the GameCube size.
+        HSD_SisLib_803A6048(0x4800);
+#else
         HSD_SisLib_803A6048(0x2400);
+#endif
         break;
     default:
+#ifdef MELEE_NATIVE
+        HSD_SisLib_803A6048(0x9000);
+#else
         HSD_SisLib_803A6048(0x4800);
+#endif
         break;
     }
     preloaded_state = lbDvd_GetPreloadCacheScene();

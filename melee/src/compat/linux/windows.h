@@ -12,6 +12,7 @@
 #endif
 #include <dirent.h>
 #include <errno.h>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
@@ -314,6 +315,7 @@ FMWIN_INLINE char* fmwin_path_from_wide(const WCHAR* in, int len)
 #define GENERIC_READ 0x80000000u
 #define GENERIC_WRITE 0x40000000u
 #define DELETE 0x00010000u
+#define FILE_APPEND_DATA 0x4u
 #define FILE_READ_ATTRIBUTES 0x80u
 #define FILE_SHARE_READ 1
 #define FILE_SHARE_WRITE 2
@@ -404,7 +406,9 @@ FMWIN_INLINE HANDLE CreateFileA(const char* name, DWORD access, DWORD share, LPS
     (void) share; (void) sa; (void) tmpl;
     int oflag = O_CLOEXEC;
     bool rd = (access & (GENERIC_READ)) != 0, wr = (access & GENERIC_WRITE) != 0;
-    oflag |= wr ? (rd ? O_RDWR : O_WRONLY) : O_RDONLY;
+    bool append_only = !wr && (access & FILE_APPEND_DATA) != 0;
+    oflag |= wr || append_only ? (rd ? O_RDWR : O_WRONLY) : O_RDONLY;
+    if (append_only) oflag |= O_APPEND;
     if (flags & FILE_FLAG_OPEN_REPARSE_POINT) oflag |= O_NOFOLLOW;
     switch (disp) {
     case CREATE_NEW: oflag |= O_CREAT | O_EXCL; break;
@@ -511,6 +515,24 @@ FMWIN_INLINE BOOL SetFilePointerEx(HANDLE h, LARGE_INTEGER dist, LARGE_INTEGER* 
                     method == FILE_END ? SEEK_END : method == FILE_CURRENT ? SEEK_CUR : SEEK_SET);
     if (r < 0) { SetLastError(fmwin_error_from_errno(errno)); return FALSE; }
     if (out) out->QuadPart = r;
+    return TRUE;
+}
+
+#define INVALID_SET_FILE_POINTER ((DWORD) -1)
+FMWIN_INLINE DWORD SetFilePointer(HANDLE h, LONG low, LONG* high, DWORD method)
+{
+    LARGE_INTEGER dist, out;
+    dist.QuadPart = high ? (LONGLONG) (((uint64_t) (uint32_t) *high << 32) | (uint32_t) low) : (LONGLONG) low;
+    if (!SetFilePointerEx(h, dist, &out, method)) return INVALID_SET_FILE_POINTER;
+    if (high) *high = out.HighPart;
+    return out.LowPart;
+}
+
+FMWIN_INLINE BOOL SetEndOfFile(HANDLE h)
+{
+    int fd = ((fmwin_obj*) h)->fd;
+    off_t at = lseek(fd, 0, SEEK_CUR);
+    if (at < 0 || ftruncate(fd, at) != 0) { SetLastError(fmwin_error_from_errno(errno)); return FALSE; }
     return TRUE;
 }
 
@@ -631,8 +653,14 @@ FMWIN_INLINE BOOL fmwin_move(const char* from, const char* to, DWORD flags)
     if (flags & MOVEFILE_REPLACE_EXISTING) {
         r = rename(a, b);
     } else {
-        r = link(a, b);
-        if (r == 0) r = unlink(a);
+        // Atomic no-replace rename; unlike link(), it also moves directories.
+        r = renameat2(AT_FDCWD, a, AT_FDCWD, b, RENAME_NOREPLACE);
+        if (r != 0 && (errno == EINVAL || errno == ENOSYS)) {
+            // Filesystem without RENAME_NOREPLACE: a hard link keeps the
+            // no-replace guarantee for files.
+            r = link(a, b);
+            if (r == 0) r = unlink(a);
+        }
     }
     int e = errno;
     free(a);
@@ -859,6 +887,12 @@ FMWIN_INLINE DWORD GetEnvironmentVariableA(const char* name, char* buf, DWORD ca
     if (n + 1 > cap) return (DWORD) n + 1;
     memcpy(buf, v, n + 1);
     return (DWORD) n;
+}
+FMWIN_INLINE BOOL SetEnvironmentVariableA(const char* name, const char* value)
+{
+    int r = value ? setenv(name, value, 1) : unsetenv(name);
+    if (r != 0) { SetLastError(fmwin_error_from_errno(errno)); return FALSE; }
+    return TRUE;
 }
 FMWIN_INLINE DWORD GetEnvironmentVariableW(const WCHAR* name, WCHAR* buf, DWORD cap)
 {
@@ -1200,8 +1234,11 @@ FMWIN_INLINE BOOL VirtualProtect(void* addr, SIZE_T size, DWORD protect, DWORD* 
 // ---- dynamic libraries -----------------------------------------------------
 #define LOAD_LIBRARY_SEARCH_DEFAULT_DIRS 0x1000
 #define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x100
-FMWIN_INLINE HMODULE GetModuleHandleA(const char* n) { (void) n; return NULL; }
-FMWIN_INLINE HMODULE GetModuleHandleW(const WCHAR* n) { (void) n; return NULL; }
+// Only the executable itself is a module: its load address lets crash reports
+// and traces print image offsets, as on Windows.
+extern char __executable_start;
+FMWIN_INLINE HMODULE GetModuleHandleA(const char* n) { return n ? NULL : (HMODULE) &__executable_start; }
+FMWIN_INLINE HMODULE GetModuleHandleW(const WCHAR* n) { return n ? NULL : (HMODULE) &__executable_start; }
 FMWIN_INLINE HMODULE LoadLibraryExA(const char* n, HANDLE f, DWORD fl) { (void) n; (void) f; (void) fl; SetLastError(ERROR_FILE_NOT_FOUND); return NULL; }
 FMWIN_INLINE FARPROC GetProcAddress(HMODULE m, const char* n) { (void) m; (void) n; return NULL; }
 FMWIN_INLINE BOOL FreeLibrary(HMODULE m) { (void) m; return TRUE; }
@@ -1244,7 +1281,9 @@ FMWIN_INLINE BOOL K32EnumProcessModules(HANDLE h, HMODULE* mods, DWORD cb, DWORD
 FMWIN_INLINE UINT GetTempFileNameA(const char* dir, const char* prefix, UINT unique, char* out)
 {
     (void) unique;
-    snprintf(out, MAX_PATH, "%s/%.3sXXXXXX", dir, prefix);
+    char* d = fmwin_path(dir);
+    snprintf(out, MAX_PATH, "%s/%.3sXXXXXX", d, prefix);
+    free(d);
     int fd = mkstemp(out);
     if (fd < 0) { SetLastError(fmwin_error_from_errno(errno)); return 0; }
     close(fd);
@@ -1252,9 +1291,13 @@ FMWIN_INLINE UINT GetTempFileNameA(const char* dir, const char* prefix, UINT uni
 }
 FMWIN_INLINE USHORT CaptureStackBackTrace(DWORD skip, DWORD count, void** frames, DWORD* hash)
 {
-    (void) skip; (void) count; (void) frames;
+    void* captured[128];
+    int total = backtrace(captured, (int) (sizeof(captured) / sizeof(captured[0])));
+    // backtrace includes this function's own frame; Windows' skip does not.
+    DWORD first = skip + 1, n = 0;
+    for (DWORD i = first; i < (DWORD) total && n < count; ++i) frames[n++] = captured[i];
     if (hash) *hash = 0;
-    return 0;
+    return (USHORT) n;
 }
 FMWIN_INLINE void GetCurrentThreadStackLimits(ULONG_PTR* low, ULONG_PTR* high)
 {
@@ -1283,25 +1326,16 @@ typedef struct _EXCEPTION_RECORD {
 } EXCEPTION_RECORD;
 typedef struct _EXCEPTION_POINTERS { EXCEPTION_RECORD* ExceptionRecord; void* ContextRecord; } EXCEPTION_POINTERS;
 typedef LONG (*PVECTORED_EXCEPTION_HANDLER)(EXCEPTION_POINTERS*);
-static PVECTORED_EXCEPTION_HANDLER fmwin_veh;
-static struct sigaction fmwin_old_segv, fmwin_old_bus;
-static void fmwin_segv(int sig, siginfo_t* info, void* uc)
-{
-    EXCEPTION_RECORD rec;
-    memset(&rec, 0, sizeof(rec));
-    rec.ExceptionCode = EXCEPTION_ACCESS_VIOLATION;
-    rec.ExceptionAddress = info->si_addr;
-    rec.NumberParameters = 2;
-    rec.ExceptionInformation[0] = 1;
-#if defined(__x86_64__)
-    rec.ExceptionInformation[0] = (((ucontext_t*) uc)->uc_mcontext.gregs[REG_ERR] & 2) ? 1 : 0;
+// Defined once in fmwin_compat.c so every translation unit shares the handler.
+#ifdef __cplusplus
+extern "C" {
 #endif
-    rec.ExceptionInformation[1] = (ULONG_PTR) info->si_addr;
-    EXCEPTION_POINTERS ep = { &rec, uc };
-    if (fmwin_veh && fmwin_veh(&ep) == EXCEPTION_CONTINUE_EXECUTION) return;
-    struct sigaction* old = sig == SIGSEGV ? &fmwin_old_segv : &fmwin_old_bus;
-    sigaction(sig, old, NULL);  // re-fault under the previous disposition
+extern PVECTORED_EXCEPTION_HANDLER fmwin_veh;
+extern struct sigaction fmwin_old_segv, fmwin_old_bus;
+void fmwin_segv(int sig, siginfo_t* info, void* uc);
+#ifdef __cplusplus
 }
+#endif
 FMWIN_INLINE void* AddVectoredExceptionHandler(ULONG first, PVECTORED_EXCEPTION_HANDLER h)
 {
     (void) first;

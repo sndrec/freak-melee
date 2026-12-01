@@ -8,6 +8,9 @@
 #include <dolphin/ar.h>
 
 static SDL_AudioStream* output_stream;
+// Input frames kept queued ahead of the device. At least 4 (20 ms), and more
+// when the device pulls bigger blocks (PipeWire often takes ~21 ms at once).
+static int queue_frames = 4;
 static bool polling;
 static bool muted;
 static float master_gain = 1.0f;
@@ -44,6 +47,25 @@ bool HSD_AudioOutputInit(void)
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         return false;
     }
+    SDL_AudioSpec device;
+    int device_frames = 0;
+    queue_frames = 4;
+    if (SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(output_stream),
+                                 &device, &device_frames) &&
+        device.freq > 0 && device_frames > 0)
+    {
+        // One device pull, in 32 kHz input samples, plus two frames of margin
+        // so a pull never finds the queue short between polls.
+        int pull = (int) (((long long) device_frames * spec.freq + device.freq - 1) /
+                          device.freq);
+        int needed = (pull + HSD_AUDIO_FRAME_SAMPLES - 1) / HSD_AUDIO_FRAME_SAMPLES + 2;
+        if (needed > queue_frames) {
+            queue_frames = needed;
+        }
+        OSReport("Audio device: %d Hz, %d-sample pulls; keeping %d ms queued\n",
+                 device.freq, device_frames,
+                 queue_frames * HSD_AUDIO_FRAME_SAMPLES * 1000 / spec.freq);
+    }
     HSD_AudioFrameReset();
     HSD_AudioOutputSetMuted(muted);
     if (!SDL_ResumeAudioStreamDevice(output_stream)) {
@@ -60,13 +82,14 @@ void HSD_AudioOutputPoll(void)
         return;
     }
     polling = true;
-    // Keep at most 20 ms of input PCM ahead. Limit work per poll even if
-    // the device drains concurrently or the host has just resumed.
+    // Keep queue_frames of input PCM ahead (20 ms unless the device pulls
+    // larger blocks). Limit work per poll even if the device drains
+    // concurrently or the host has just resumed.
     enum { FRAME_BYTES = HSD_AUDIO_FRAME_SAMPLES * 2 * sizeof(s16) };
-    for (int frame = 0; frame < 4; ++frame) {
+    for (int frame = 0; frame < queue_frames; ++frame) {
         int queued = SDL_GetAudioStreamQueued(output_stream);
         HSD_ASSERTREPORT(0, queued >= 0, "Audio queue error: %s", SDL_GetError());
-        if (queued >= 4 * FRAME_BYTES) {
+        if (queued >= queue_frames * FRAME_BYTES) {
             break;
         }
         s16 samples[HSD_AUDIO_FRAME_SAMPLES * 2];

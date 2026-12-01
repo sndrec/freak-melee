@@ -2,6 +2,7 @@
 #include "native_menu_paint.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <dolphin/gx.h>
 #include <math.h>
 #include <stdio.h>
@@ -16,7 +17,7 @@ void nativeMenuSkin_Acquire(void)
     if (references++) return;
     char path[512];
     DWORD length = GetModuleFileNameA(NULL, path, sizeof(path));
-    char* basename = length && length < sizeof(path) ? strrchr(path, '\\') : NULL;
+    char* basename = length && length < sizeof(path) ? nativePaths_LastSeparator(path) : NULL;
     if (!basename) return;
     snprintf(basename, sizeof(path) - (basename - path), "\\ui\\skins\\menu-panel.bin");
     FILE* file = fopen(path, "rb");

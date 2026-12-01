@@ -24,6 +24,7 @@ extern "C" {
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 
 NativeHubStartupState nativeHubStartup;
 namespace {
@@ -35,9 +36,11 @@ namespace {
     }
     bool save_progress()
     {
-        char file[560], temporary[568], root[512];
+        char file[560], temporary[568], root[512], native_directory[512];
         const char* directory = nativeHubCatalog_Root(root);
-        if (!directory || !SDL_CreateDirectory(directory)) return false;
+        if (!directory ||
+            std::snprintf(native_directory, sizeof(native_directory), "%s", directory) >= int(sizeof(native_directory)) ||
+            !SDL_CreateDirectory(nativePaths_ToNative(native_directory))) return false;
         if (!path(file)) return false;
         std::snprintf(temporary, sizeof(temporary), "%s.tmp", file);
         FILE* output = std::fopen(temporary, "wb");

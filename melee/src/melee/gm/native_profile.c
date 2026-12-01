@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 
 enum {
     PROFILE_BODY_SIZE = 187,
@@ -328,34 +329,25 @@ bool nativeProfileStore_BuildPath(char* path, size_t capacity,
     {
         return false;
     }
-    char app_data[MAX_PATH];
-    DWORD length =
-        GetEnvironmentVariableA("LOCALAPPDATA", app_data, sizeof(app_data));
-    if (length == 0 || length >= sizeof(app_data)) {
+    char product[MAX_PATH];
+    if (!nativePaths_DataRoot(product, sizeof(product))) {
         return false;
     }
-    int written = snprintf(path, capacity, "%s\\Freak Melee\\profiles\\%s.fmp",
-                           app_data, profile_id);
+    int written = snprintf(path, capacity, "%s\\profiles\\%s.fmp", product,
+                           profile_id);
     return written > 0 && (size_t) written < capacity;
 }
 
 static bool ensure_store_directories(void)
 {
-    char app_data[MAX_PATH];
-    DWORD length =
-        GetEnvironmentVariableA("LOCALAPPDATA", app_data, sizeof(app_data));
-    if (length == 0 || length >= sizeof(app_data)) {
-        return false;
-    }
     char product[MAX_PATH];
     char profiles[MAX_PATH];
-    int product_length =
-        snprintf(product, sizeof(product), "%s\\Freak Melee", app_data);
+    if (!nativePaths_DataRoot(product, sizeof(product))) {
+        return false;
+    }
     int profiles_length =
         snprintf(profiles, sizeof(profiles), "%s\\profiles", product);
-    if (product_length <= 0 || product_length >= sizeof(product) ||
-        profiles_length <= 0 || profiles_length >= sizeof(profiles))
-    {
+    if (profiles_length <= 0 || profiles_length >= sizeof(profiles)) {
         return false;
     }
     return (CreateDirectoryA(product, NULL) ||

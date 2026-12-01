@@ -50,6 +50,7 @@ extern "C" {
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -133,7 +134,9 @@ bool nativeHub_SaveProfile()
     }
     char root_buffer[512], path[560], temporary[568];
     const char* root = nativeHubCatalog_Root(root_buffer);
-    if (!root || !SDL_CreateDirectory(root)) {
+    char directory[512];
+    if (!root || std::snprintf(directory, sizeof(directory), "%s", root) >= int(sizeof(directory)) ||
+        !SDL_CreateDirectory(nativePaths_ToNative(directory))) {
         return false;
     }
     std::snprintf(path, sizeof(path), "%s/hub-profile.txt", root);

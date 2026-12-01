@@ -81,7 +81,7 @@ target_compile_definitions(native_engine_fighter_pose_retail_test PRIVATE
 target_link_libraries(native_engine_fighter_pose_retail_test PRIVATE
     melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
     aurora_dvd aurora_card aurora_thp)
-target_link_options(native_engine_fighter_pose_retail_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_engine_fighter_pose_retail_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_engine_fighter_pose_retail_test)
 add_test(NAME native_engine_fighter_pose_retail COMMAND
     native_engine_fighter_pose_retail_test "${FIGHTER_POSE_RETAIL}")

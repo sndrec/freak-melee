@@ -7,6 +7,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <cstdio>
 #include <cstring>
 
@@ -203,7 +204,7 @@ bool nativeHubDelete_Fighter(unsigned index)
         const DWORD n = GetFullPathNameA(fighter.draft, sizeof(absolute), absolute, nullptr);
         const DWORD r = GetFullPathNameA(projects, sizeof(root), root, nullptr);
         if (!n || n >= sizeof(absolute) || !r || r >= sizeof(root) ||
-            _strnicmp(root, absolute, r) || absolute[r] != '\\') return false;
+            _strnicmp(root, absolute, r) || !nativePaths_IsSeparator(absolute[r])) return false;
         const char* leaf = absolute + r + 1;
         if (!project_name(leaf)) return false;
         std::snprintf(deletion.project, sizeof(deletion.project), "%s", leaf);
