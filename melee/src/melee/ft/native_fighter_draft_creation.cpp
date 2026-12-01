@@ -2,6 +2,7 @@
 #include "native_fighter_draft_access.h"
 #include "native_fighter_sources.h"
 #include "native_fighter_template.h"
+#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -122,7 +123,7 @@ bool stock_images(const std::string& path, const NativeFighterStockLayout& layou
 {
     char executable[512];
     DWORD length = GetModuleFileNameA(nullptr, executable, sizeof(executable));
-    char* slash = length && length < sizeof(executable) ? std::strrchr(executable, '\\') : nullptr;
+    char* slash = length && length < sizeof(executable) ? nativePaths_LastSeparator(executable) : nullptr;
     if (!slash) return false;
     *slash = 0;
     const std::string images = std::string(executable) + "\\ui\\portraits\\";

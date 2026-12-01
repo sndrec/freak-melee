@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <melee/gm/native_paths.h>
 #include <melee/gm/native_settings.h>
 #include <melee/gm/types.h>
 
@@ -148,11 +149,12 @@ int main(void)
             "reject trailing data");
 
     char original_app_data[MAX_PATH];
+    // XDG_DATA_HOME is usually unset on Linux; restore that state afterwards.
     DWORD original_length = GetEnvironmentVariableA(
-        "LOCALAPPDATA", original_app_data, sizeof(original_app_data));
-    require(original_length != 0 && original_length < sizeof(original_app_data),
+        NATIVE_DATA_ROOT_ENV, original_app_data, sizeof(original_app_data));
+    require(original_length < sizeof(original_app_data),
             "preserve the normal settings root");
-    require(SetEnvironmentVariableA("LOCALAPPDATA", directory),
+    require(SetEnvironmentVariableA(NATIVE_DATA_ROOT_ENV, directory),
             "isolate the installation settings root");
     require(nativeSettings_Save(&saved_rules, &saved_prefs),
             "save through the installation path");
@@ -161,7 +163,9 @@ int main(void)
     require(nativeSettings_Load(&loaded_rules, &loaded_prefs) &&
                 loaded_rules.stock_count == 2 && loaded_prefs.item_freq == 4,
             "load from the installation path");
-    require(SetEnvironmentVariableA("LOCALAPPDATA", original_app_data),
+    require(SetEnvironmentVariableA(NATIVE_DATA_ROOT_ENV,
+                                    original_length != 0 ? original_app_data
+                                                         : NULL),
             "restore the normal settings root");
     char installation_path[MAX_PATH];
     length = snprintf(installation_path, sizeof(installation_path),

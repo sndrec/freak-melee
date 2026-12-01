@@ -3,6 +3,7 @@
 #include "native_fighter_parameters.h"
 #include "native_fighter_action_editor.h"
 #include <melee/ft/native_source_bank.h>
+#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
@@ -100,7 +101,7 @@ bool nativeFighterTemplate_Read(FighterKind kind, char** source, size_t* size)
     char path[512];
     DWORD length = GetModuleFileNameA(NULL, path, sizeof(path));
     char* basename =
-        length > 0 && length < sizeof(path) ? strrchr(path, '\\') : NULL;
+        length > 0 && length < sizeof(path) ? nativePaths_LastSeparator(path) : NULL;
     if (!basename) {
         return false;
     }

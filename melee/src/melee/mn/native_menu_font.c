@@ -1,4 +1,5 @@
 #include "native_menu_font.h"
+#include <melee/gm/native_paths.h>
 #include <melee/lb/native_utf8.h>
 #ifdef MELEE_NATIVE
 #define WIN32_LEAN_AND_MEAN
@@ -83,7 +84,7 @@ void nativeMenuFont_Acquire(void)
     if(references++)return;
     const char* names[]={"menu-heading","result-name","result-winner","notice","css-tile","menu-option","menu-caption"};
     char path[512];DWORD length=GetModuleFileNameA(NULL,path,sizeof(path));
-    char* basename=length>0&&length<sizeof(path)?strrchr(path,'\\'):NULL;
+    char* basename=length>0&&length<sizeof(path)?nativePaths_LastSeparator(path):NULL;
     if(!basename)return;
     for(unsigned i=0;i<NativeMenuFont_Count;++i) {
         snprintf(basename,sizeof(path)-(basename-path),"\\ui\\fonts\\%s.bin",names[i]);

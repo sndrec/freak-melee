@@ -2,6 +2,7 @@
 #include "native_agent_internal.h"
 #include <melee/gm/native_content_store.h>
 #include <melee/ft/native_fighter_family_project.h>
+#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -63,7 +64,7 @@ bool initialize(Context& context, std::string& error)
         error = "Could not locate the installation or local authoring folders.";
         return false;
     }
-    char* end = std::strrchr(executable, '\\');
+    char* end = nativePaths_LastSeparator(executable);
     if (!end) { error = "Could not locate the authoring executable's folder."; return false; }
     *end = 0;
     context = {executable, content, projects};

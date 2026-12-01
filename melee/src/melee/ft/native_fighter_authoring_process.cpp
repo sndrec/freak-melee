@@ -1,5 +1,6 @@
 #include "native_fighter_authoring_process.h"
 #include "native_fighter_build.h"
+#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -92,10 +93,10 @@ bool run(Isolated& isolated, const char* member, const char* content_root, std::
 {
     char executable[32768];
     DWORD length = GetModuleFileNameA(nullptr, executable, sizeof(executable));
-    char* basename = length && length < sizeof(executable) ? std::strrchr(executable, '\\') : nullptr;
+    char* basename = length && length < sizeof(executable) ? nativePaths_LastSeparator(executable) : nullptr;
     if (!basename) { error = "Could not locate the installed native validator."; return false; }
     std::string tool(executable, basename + 1);
-    tool += "native_content_tool.exe";
+    tool += "native_content_tool" NATIVE_EXE_SUFFIX;
     auto* arguments = yyjson_mut_doc_new(nullptr);
     if (!arguments) { error = "Could not allocate the validation request."; return false; }
     auto* object = yyjson_mut_obj(arguments);

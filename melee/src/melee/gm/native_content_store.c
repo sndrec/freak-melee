@@ -6,6 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <bcrypt.h>
+#include <melee/gm/native_paths.h>
 
 #include <stdio.h>
 #include <limits.h>
@@ -243,18 +244,27 @@ static bool ensure_directory(const char* path)
 {
     char absolute[MAX_PATH];
     DWORD length = GetFullPathNameA(path, MAX_PATH, absolute, NULL);
-    if (length < 3 || length >= MAX_PATH || absolute[1] != ':' ||
-        absolute[2] != '\\') {
+    if (length == 0 || length >= MAX_PATH) {
         return false;
     }
-    for (size_t i = 3; absolute[i] != '\0'; ++i) {
-        if (absolute[i] != '\\') {
+    // Skip the root: "C:\" on Windows, "/" elsewhere.
+    size_t root;
+    if (length >= 3 && absolute[1] == ':' && absolute[2] == '\\') {
+        root = 3;
+    } else if (absolute[0] == '/') {
+        root = 1;
+    } else {
+        return false;
+    }
+    for (size_t i = root; absolute[i] != '\0'; ++i) {
+        if (!nativePaths_IsSeparator(absolute[i])) {
             continue;
         }
+        const char separator = absolute[i];
         absolute[i] = '\0';
         bool ok = CreateDirectoryA(absolute, NULL) ||
                   GetLastError() == ERROR_ALREADY_EXISTS;
-        absolute[i] = '\\';
+        absolute[i] = separator;
         if (!ok) {
             return false;
         }
@@ -713,15 +723,12 @@ bool nativeContentStore_ListInstalled(const char* root, NativeContentId* ids,
 
 bool nativeContentStore_DefaultRoot(char* path, size_t capacity)
 {
-    char app_data[MAX_PATH];
-    DWORD length = GetEnvironmentVariableA("LOCALAPPDATA", app_data,
-                                           sizeof(app_data));
-    if (path == NULL || capacity == 0 || length == 0 ||
-        length >= sizeof(app_data)) {
+    char product[MAX_PATH];
+    if (path == NULL || capacity == 0 ||
+        !nativePaths_DataRoot(product, sizeof(product))) {
         return false;
     }
-    int written = snprintf(path, capacity, "%s\\Freak Melee\\content",
-                           app_data);
+    int written = snprintf(path, capacity, "%s\\content", product);
     return written > 0 && (size_t) written < capacity;
 }
 

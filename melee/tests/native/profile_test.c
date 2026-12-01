@@ -4,6 +4,7 @@
 #include <string.h>
 #include <windows.h>
 
+#include <melee/gm/native_paths.h>
 #include <melee/gm/native_profile.h>
 
 static void require(bool condition, const char* message)
@@ -17,10 +18,10 @@ static void require(bool condition, const char* message)
 int main(void)
 {
     char original_app_data[MAX_PATH];
+    // XDG_DATA_HOME is usually unset on Linux; restore that state afterwards.
     DWORD original_app_data_length = GetEnvironmentVariableA(
-        "LOCALAPPDATA", original_app_data, sizeof(original_app_data));
-    require(original_app_data_length != 0 &&
-                original_app_data_length < sizeof(original_app_data),
+        NATIVE_DATA_ROOT_ENV, original_app_data, sizeof(original_app_data));
+    require(original_app_data_length < sizeof(original_app_data),
             "preserve the native profile-store root");
     char temporary_root[MAX_PATH];
     DWORD root_length = GetTempPathA(sizeof(temporary_root), temporary_root);
@@ -134,7 +135,7 @@ int main(void)
     char oversized_id[NATIVE_PROFILE_ID_BYTES + 2];
     memset(oversized_id, 'p', NATIVE_PROFILE_ID_BYTES + 1);
     oversized_id[NATIVE_PROFILE_ID_BYTES + 1] = '\0';
-    require(SetEnvironmentVariableA("LOCALAPPDATA", directory),
+    require(SetEnvironmentVariableA(NATIVE_DATA_ROOT_ENV, directory),
             "redirect the profile store for the test");
     require(nativeProfileStore_IsValidId("alice_local") &&
                 nativeProfileStore_IsValidId(maximum_id) &&
@@ -143,7 +144,7 @@ int main(void)
                 nativeProfileStore_BuildPath(store_path, sizeof(store_path),
                                              "alice_local") &&
                 strstr(store_path,
-                       "\\Freak Melee\\profiles\\alice_local.fmp") != NULL &&
+                       "Freak Melee\\profiles\\alice_local.fmp") != NULL &&
                 !nativeProfileStore_BuildPath(store_path, sizeof(store_path),
                                               "../alice"),
             "keep profile IDs inside the LocalAppData profile directory");
@@ -179,7 +180,10 @@ int main(void)
                 nativeProfileStore_List(entries, 2, &count) && count == 1 &&
                 strcmp(entries[0].id, "other_local") == 0,
             "delete only the selected saved profile and refresh the catalog");
-    require(SetEnvironmentVariableA("LOCALAPPDATA", original_app_data),
+    require(SetEnvironmentVariableA(NATIVE_DATA_ROOT_ENV,
+                                    original_app_data_length != 0
+                                        ? original_app_data
+                                        : NULL),
             "restore the native profile-store root");
 
     DeleteFileA(path);

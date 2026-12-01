@@ -5,6 +5,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <melee/gm/native_paths.h>
 #include <melee/gm/types.h>
 #include <melee/mn/forward.h>
 
@@ -207,16 +208,8 @@ bool nativeSettings_LoadFile(GameRules* rules, struct GamePrefs* prefs,
 
 static bool store_path(char path[MAX_PATH], bool create_directory)
 {
-    char app_data[MAX_PATH];
-    DWORD length =
-        GetEnvironmentVariableA("LOCALAPPDATA", app_data, sizeof(app_data));
-    if (length == 0 || length >= sizeof(app_data)) {
-        return false;
-    }
     char directory[MAX_PATH];
-    int written = snprintf(directory, sizeof(directory), "%s\\Freak Melee",
-                           app_data);
-    if (written <= 0 || written >= sizeof(directory)) {
+    if (!nativePaths_DataRoot(directory, sizeof(directory))) {
         return false;
     }
     if (create_directory && !CreateDirectoryA(directory, NULL) &&
@@ -224,7 +217,7 @@ static bool store_path(char path[MAX_PATH], bool create_directory)
     {
         return false;
     }
-    written = snprintf(path, MAX_PATH, "%s\\versus-settings.fms", directory);
+    int written = snprintf(path, MAX_PATH, "%s\\versus-settings.fms", directory);
     return written > 0 && written < MAX_PATH;
 }
 
