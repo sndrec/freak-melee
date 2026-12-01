@@ -1275,7 +1275,9 @@ FMWIN_INLINE BOOL K32EnumProcessModules(HANDLE h, HMODULE* mods, DWORD cb, DWORD
 FMWIN_INLINE UINT GetTempFileNameA(const char* dir, const char* prefix, UINT unique, char* out)
 {
     (void) unique;
-    snprintf(out, MAX_PATH, "%s/%.3sXXXXXX", dir, prefix);
+    char* d = fmwin_path(dir);
+    snprintf(out, MAX_PATH, "%s/%.3sXXXXXX", d, prefix);
+    free(d);
     int fd = mkstemp(out);
     if (fd < 0) { SetLastError(fmwin_error_from_errno(errno)); return 0; }
     close(fd);
