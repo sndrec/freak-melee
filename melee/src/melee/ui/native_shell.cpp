@@ -39,6 +39,9 @@
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
+#ifndef _WIN32
+#include <fontconfig/fontconfig.h>
+#endif
 
 namespace {
 
@@ -268,6 +271,90 @@ namespace {
                                       int(gameWidth), int(gameHeight));
     }
 
+#ifdef _WIN32
+    bool load_shell_fonts(bool& codeFont)
+    {
+        const char* windowsDirectory =
+            SDL_GetEnvironmentVariable(SDL_GetEnvironment(), "WINDIR");
+        const std::string fontDirectory =
+            std::string(windowsDirectory != nullptr ? windowsDirectory
+                                                    : "C:/Windows") +
+            "/Fonts/";
+        const bool regular =
+            Rml::LoadFontFace(fontDirectory + "segoeui.ttf", false);
+        const bool bold = Rml::LoadFontFace(fontDirectory + "segoeuib.ttf", false);
+        Rml::LoadFontFace(fontDirectory + "segoeuii.ttf", false);
+        Rml::LoadFontFace(fontDirectory + "segoeuiz.ttf", false);
+        Rml::LoadFontFace(fontDirectory + "arial.ttf", false);
+        Rml::LoadFontFace(fontDirectory + "arialbd.ttf", false);
+        const bool display =
+            Rml::LoadFontFace(fontDirectory + "arialbi.ttf", false);
+        codeFont = Rml::LoadFontFace(fontDirectory + "consola.ttf", false);
+        return regular && bold && display;
+    }
+#else
+    // The stylesheets name the Windows fonts. Register whatever fontconfig
+    // picks for each request (honoring the user's aliases, e.g. Arial ->
+    // Liberation Sans) under the family name the stylesheets use.
+    bool load_system_font(const char* family, const char* candidates,
+                          Rml::Style::FontStyle style,
+                          Rml::Style::FontWeight weight)
+    {
+        FcPattern* pattern =
+            FcNameParse(reinterpret_cast<const FcChar8*>(candidates));
+        if (pattern == nullptr) {
+            return false;
+        }
+        FcPatternAddInteger(pattern, FC_SLANT,
+                            style == Rml::Style::FontStyle::Italic
+                                ? FC_SLANT_ITALIC
+                                : FC_SLANT_ROMAN);
+        FcPatternAddInteger(pattern, FC_WEIGHT,
+                            weight == Rml::Style::FontWeight::Bold
+                                ? FC_WEIGHT_BOLD
+                                : FC_WEIGHT_REGULAR);
+        FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
+        FcDefaultSubstitute(pattern);
+        FcResult result;
+        FcPattern* match = FcFontMatch(nullptr, pattern, &result);
+        FcPatternDestroy(pattern);
+        if (match == nullptr) {
+            return false;
+        }
+        FcChar8* file = nullptr;
+        int index = 0;
+        const bool found =
+            FcPatternGetString(match, FC_FILE, 0, &file) == FcResultMatch;
+        FcPatternGetInteger(match, FC_INDEX, 0, &index);
+        const bool loaded =
+            found && Rml::LoadFontFace(reinterpret_cast<const char*>(file),
+                                       family, style, weight, false, index);
+        FcPatternDestroy(match);
+        return loaded;
+    }
+
+    bool load_shell_fonts(bool& codeFont)
+    {
+        using Rml::Style::FontStyle;
+        using Rml::Style::FontWeight;
+        const char* ui = "Segoe UI,sans-serif";
+        const char* display = "Arial,sans-serif";
+        const bool regular = load_system_font("Segoe UI", ui,
+                                              FontStyle::Normal, FontWeight::Normal);
+        const bool bold = load_system_font("Segoe UI", ui,
+                                           FontStyle::Normal, FontWeight::Bold);
+        load_system_font("Segoe UI", ui, FontStyle::Italic, FontWeight::Normal);
+        load_system_font("Segoe UI", ui, FontStyle::Italic, FontWeight::Bold);
+        load_system_font("Arial", display, FontStyle::Normal, FontWeight::Normal);
+        load_system_font("Arial", display, FontStyle::Normal, FontWeight::Bold);
+        const bool displayFont = load_system_font("Arial", display,
+                                                  FontStyle::Italic, FontWeight::Bold);
+        codeFont = load_system_font("Consolas", "Consolas,monospace",
+                                    FontStyle::Normal, FontWeight::Normal);
+        return regular && bold && displayFont;
+    }
+#endif
+
 } // namespace
 
 extern "C" bool nativeShell_Init(void)
@@ -279,24 +366,8 @@ extern "C" bool nativeShell_Init(void)
     }
     aurora::rmlui::set_surface_overlay(true);
 
-    const char* windowsDirectory =
-        SDL_GetEnvironmentVariable(SDL_GetEnvironment(), "WINDIR");
-    const std::string fontDirectory =
-        std::string(windowsDirectory != nullptr ? windowsDirectory
-                                                : "C:/Windows") +
-        "/Fonts/";
-    const bool regular =
-        Rml::LoadFontFace(fontDirectory + "segoeui.ttf", false);
-    const bool bold = Rml::LoadFontFace(fontDirectory + "segoeuib.ttf", false);
-    Rml::LoadFontFace(fontDirectory + "segoeuii.ttf", false);
-    Rml::LoadFontFace(fontDirectory + "segoeuiz.ttf", false);
-    Rml::LoadFontFace(fontDirectory + "arial.ttf", false);
-    Rml::LoadFontFace(fontDirectory + "arialbd.ttf", false);
-    const bool display =
-        Rml::LoadFontFace(fontDirectory + "arialbi.ttf", false);
-    const bool codeFont =
-        Rml::LoadFontFace(fontDirectory + "consola.ttf", false);
-    if (!regular || !bold || !display) {
+    bool codeFont = false;
+    if (!load_shell_fonts(codeFont)) {
         std::fprintf(stderr, "Could not load the native shell fonts.\n");
         return false;
     }

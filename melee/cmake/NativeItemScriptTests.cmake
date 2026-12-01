@@ -681,7 +681,7 @@ target_include_directories(native_animation_owner_test PRIVATE src extern/dolphi
 target_compile_definitions(native_animation_owner_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS)
 target_compile_options(native_animation_owner_test PRIVATE -ffp-contract=off -ffunction-sections -fdata-sections
     -fno-zero-initialized-in-bss -include "${CMAKE_CURRENT_SOURCE_DIR}/src/melee/gm/native_rollback_state_section.h")
-target_link_options(native_animation_owner_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_animation_owner_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 add_test(NAME native_animation_owner COMMAND native_animation_owner_test)
 
 add_executable(native_script_setup_test tests/native/script_setup/test.c
@@ -834,7 +834,7 @@ foreach(target native_script_item_actor_test native_script_item_scheduler_test)
     target_compile_definitions(${target} PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
     target_compile_options(${target} PRIVATE -ffp-contract=off -ffunction-sections -fdata-sections -fno-zero-initialized-in-bss
         -include "${CMAKE_CURRENT_SOURCE_DIR}/src/melee/gm/native_rollback_state_section.h")
-    target_link_options(${target} PRIVATE "LINKER:/opt:ref")
+    target_link_options(${target} PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 endforeach()
 add_test(NAME native_script_item_actor COMMAND native_script_item_actor_test)
 add_test(NAME native_script_item_scheduler COMMAND native_script_item_scheduler_test)
@@ -857,7 +857,7 @@ add_executable(native_script_item_program_test tests/native/script_item_program/
 target_include_directories(native_script_item_program_test PRIVATE src extern/dolphin/include "${SCRIPT_ITEM_PROGRAM_DIR}")
 target_compile_definitions(native_script_item_program_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_compile_options(native_script_item_program_test PRIVATE -ffp-contract=off -ffunction-sections -fdata-sections)
-target_link_options(native_script_item_program_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_script_item_program_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 add_test(NAME native_script_item_program COMMAND native_script_item_program_test)
 
 target_sources(native_script_compile_test PRIVATE src/melee/ft/native_callback_lifetime.c

@@ -46,7 +46,6 @@
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
-#include <process.h>
 #include <string.h>
 
 static const char* stock_names[CKind_Playable_Count] = {

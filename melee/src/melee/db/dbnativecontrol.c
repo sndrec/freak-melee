@@ -303,9 +303,12 @@ void dbNativeControl_Init(void)
         OSReport("Invalid FREAK_MELEE_CONTROL_ID; native control disabled\n");
         return;
     }
+    // Same name as the Windows mailslot: freak-melee-control[-<id>].
     const char* runtime = getenv("XDG_RUNTIME_DIR");
-    snprintf(control_path, sizeof(control_path), "%s/freak-melee-%s.sock",
-             runtime && *runtime ? runtime : "/tmp", id);
+    const bool has_id = id != NULL && id[0] != '\0';
+    snprintf(control_path, sizeof(control_path), "%s/freak-melee-control%s%s.sock",
+             runtime && *runtime ? runtime : "/tmp", has_id ? "-" : "",
+             has_id ? id : "");
     struct sockaddr_un address = { .sun_family = AF_UNIX };
     if (strlen(control_path) >= sizeof(address.sun_path)) {
         OSReport("Native control path too long\n");

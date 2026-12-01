@@ -16,10 +16,17 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-if(NOT WIN32)
+if(WIN32)
+    set(MELEE_LINK_DISCARD_UNUSED "LINKER:/opt:ref")
+    set(MELEE_LINK_ALL_ERRORS "LINKER:/errorlimit:0")
+else()
     # Win32 compatibility headers (windows.h and friends) mapped onto POSIX.
     include_directories(BEFORE "${CMAKE_CURRENT_SOURCE_DIR}/src/compat/linux")
     add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/src/compat/linux/msvc_crt.h>")
+    # melee_runtime is a ThinLTO archive, which GNU ld cannot read.
+    add_link_options(-fuse-ld=lld)
+    set(MELEE_LINK_DISCARD_UNUSED "LINKER:--gc-sections")
+    set(MELEE_LINK_ALL_ERRORS "LINKER:--error-limit=0")
 endif()
 set(MELEE_ISO "${CMAKE_CURRENT_SOURCE_DIR}/../Super Smash Bros. Melee (USA) (v1.02).iso"
     CACHE FILEPATH "Original USA v1.02 ISO used for native asset preparation")
@@ -818,7 +825,7 @@ if(MELEE_BUILD_TESTS)
         "${MELEE_GENERATED_ASSETS}/include")
     target_compile_definitions(native_sfxload_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS)
     target_compile_options(native_sfxload_test PRIVATE -ffunction-sections -fdata-sections)
-    target_link_options(native_sfxload_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_sfxload_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     add_test(NAME native_sfxload COMMAND native_sfxload_test)
     add_executable(native_sfxbank_test tests/native/sfxbank_test.c
         src/sysdolphin/baselib/sfxbank.c)
@@ -838,7 +845,7 @@ if(MELEE_BUILD_TESTS)
     target_compile_definitions(native_lbmemory_test PRIVATE
         MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
     target_link_libraries(native_lbmemory_test PRIVATE melee_runtime)
-    target_link_options(native_lbmemory_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_lbmemory_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     add_test(NAME native_lbmemory COMMAND native_lbmemory_test)
     add_executable(native_input_timing_test tests/native/input_timing_test.c
         src/melee/lb/lb_0195.c src/melee/gm/native_match_arena.c)
@@ -1205,7 +1212,7 @@ if(MELEE_BUILD_TESTS)
     target_compile_options(native_account_test PRIVATE -UNDEBUG)
     target_link_libraries(native_account_test PRIVATE melee_runtime
         aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_account_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_account_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_account_test)
     add_test(NAME native_account COMMAND native_account_test)
 endif()
@@ -1313,7 +1320,7 @@ if(MELEE_BUILD_TESTS)
         MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
     target_link_libraries(native_stage_data_test PRIVATE melee_runtime
         aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_stage_data_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_stage_data_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_stage_data_test)
     add_test(NAME native_stage_data COMMAND native_stage_data_test "${MELEE_ISO}")
     add_executable(native_item_common_data_test
@@ -1325,7 +1332,7 @@ if(MELEE_BUILD_TESTS)
     target_link_libraries(native_item_common_data_test PRIVATE melee_runtime
         aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd
         aurora_card aurora_thp)
-    target_link_options(native_item_common_data_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_item_common_data_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_item_common_data_test)
     add_test(NAME native_item_common_data COMMAND
         native_item_common_data_test "${MELEE_ISO}")
@@ -1339,7 +1346,7 @@ if(MELEE_BUILD_TESTS)
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
     target_link_options(native_fighter_common_assets_test PRIVATE
-        "LINKER:/opt:ref")
+        ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_fighter_common_assets_test)
     add_test(NAME native_fighter_common_assets COMMAND
         native_fighter_common_assets_test "${MELEE_ISO}")
@@ -1353,7 +1360,7 @@ if(MELEE_BUILD_TESTS)
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
     target_link_options(native_fighter_character_assets_test PRIVATE
-        "LINKER:/opt:ref")
+        ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_fighter_character_assets_test)
     add_test(NAME native_fighter_character_assets COMMAND
         native_fighter_character_assets_test "${MELEE_ISO}")
@@ -1391,7 +1398,7 @@ if(MELEE_BUILD_TESTS)
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
     target_link_options(native_kirby_copy_assets_test PRIVATE
-        "LINKER:/opt:ref")
+        ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_kirby_copy_assets_test)
     add_test(NAME native_kirby_copy_assets COMMAND
         native_kirby_copy_assets_test "${MELEE_ISO}")
@@ -1405,7 +1412,7 @@ if(MELEE_BUILD_TESTS)
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
     target_link_options(native_fighter_costume_assets_test PRIVATE
-        "LINKER:/opt:ref")
+        ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_fighter_costume_assets_test)
     add_test(NAME native_fighter_costume_assets COMMAND
         native_fighter_costume_assets_test "${MELEE_ISO}")
@@ -1419,7 +1426,7 @@ if(MELEE_BUILD_TESTS)
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
     target_link_options(native_costume_package_test PRIVATE
-        "LINKER:/opt:ref")
+        ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_costume_package_test)
     add_test(NAME native_costume_package COMMAND
         native_costume_package_test "${MELEE_ISO}")
@@ -1429,7 +1436,7 @@ if(MELEE_BUILD_TESTS)
     target_link_libraries(native_costume_family_test PRIVATE
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_costume_family_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_costume_family_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_costume_family_test)
     add_executable(native_css_layout_test
         tests/native/css_layout_test.c)
@@ -1441,7 +1448,7 @@ if(MELEE_BUILD_TESTS)
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
     target_link_options(native_css_layout_test PRIVATE
-        "LINKER:/opt:ref")
+        ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_css_layout_test)
     add_test(NAME native_css_layout COMMAND native_css_layout_test)
     add_executable(native_css_participants_test
@@ -1463,7 +1470,7 @@ if(MELEE_BUILD_TESTS)
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
     target_link_options(native_fighter_animation_bank_test PRIVATE
-        "LINKER:/opt:ref")
+        ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_fighter_animation_bank_test)
     add_test(NAME native_fighter_animation_bank COMMAND
         native_fighter_animation_bank_test "${MELEE_ISO}")
@@ -1480,7 +1487,7 @@ if(MELEE_BUILD_TESTS)
         MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
     target_compile_options(native_fighter_animation_editor_test PRIVATE
         -ffp-contract=off -ffunction-sections -fdata-sections)
-    target_link_options(native_fighter_animation_editor_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_fighter_animation_editor_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     add_test(NAME native_fighter_animation_editor COMMAND native_fighter_animation_editor_test)
     add_executable(native_fighter_pose_editor_test
         tests/native/fighter_pose_editor/test.c
@@ -1496,7 +1503,7 @@ if(MELEE_BUILD_TESTS)
         MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
     target_compile_options(native_fighter_pose_editor_test PRIVATE
         -ffp-contract=off -ffunction-sections -fdata-sections)
-    target_link_options(native_fighter_pose_editor_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_fighter_pose_editor_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     add_test(NAME native_fighter_pose_editor COMMAND native_fighter_pose_editor_test)
     add_executable(native_pause_assets_test tests/native/pause_assets_test.c)
     target_include_directories(native_pause_assets_test PRIVATE
@@ -1506,7 +1513,7 @@ if(MELEE_BUILD_TESTS)
     target_link_libraries(native_pause_assets_test PRIVATE
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_pause_assets_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_pause_assets_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_pause_assets_test)
     add_test(NAME native_pause_assets COMMAND
         native_pause_assets_test "${MELEE_ISO}")
@@ -1518,7 +1525,7 @@ if(MELEE_BUILD_TESTS)
     target_link_libraries(native_result_assets_test PRIVATE
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_result_assets_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_result_assets_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_result_assets_test)
     add_test(NAME native_result_assets COMMAND
         native_result_assets_test "${MELEE_ISO}")
@@ -1530,7 +1537,7 @@ if(MELEE_BUILD_TESTS)
     target_link_libraries(native_ifall_assets_test PRIVATE
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_ifall_assets_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_ifall_assets_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_ifall_assets_test)
     add_test(NAME native_ifall_assets COMMAND
         native_ifall_assets_test "${MELEE_ISO}")
@@ -1543,7 +1550,7 @@ if(MELEE_BUILD_TESTS)
     target_link_libraries(native_ifcoget_assets_test PRIVATE
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_ifcoget_assets_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_ifcoget_assets_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_ifcoget_assets_test)
     add_test(NAME native_ifcoget_assets COMMAND
         native_ifcoget_assets_test "${MELEE_ISO}")
@@ -1555,7 +1562,7 @@ if(MELEE_BUILD_TESTS)
     target_link_libraries(native_lbbf_assets_test PRIVATE
         melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
         aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_lbbf_assets_test PRIVATE "LINKER:/opt:ref")
+    target_link_options(native_lbbf_assets_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_lbbf_assets_test)
     add_test(NAME native_lbbf_assets COMMAND
         native_lbbf_assets_test "${MELEE_ISO}")
@@ -1574,12 +1581,12 @@ if(MELEE_BUILD_TESTS)
         MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
     target_link_libraries(native_model_runtime_test PRIVATE melee_runtime
         aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_model_runtime_test PRIVATE "LINKER:/errorlimit:0" "LINKER:/opt:ref")
+    target_link_options(native_model_runtime_test PRIVATE ${MELEE_LINK_ALL_ERRORS} ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_model_runtime_test)
     add_test(NAME native_model_runtime COMMAND native_model_runtime_test)
     target_link_libraries(native_collision_test PRIVATE melee_runtime
         aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-    target_link_options(native_collision_test PRIVATE "LINKER:/errorlimit:0" "LINKER:/opt:ref")
+    target_link_options(native_collision_test PRIVATE ${MELEE_LINK_ALL_ERRORS} ${MELEE_LINK_DISCARD_UNUSED})
     aurora_copy_runtime_dlls(native_collision_test)
     # Release optimizations must not compile away assert-based test checks (or
     # the setup calls inside them). This affects test executables only.
@@ -1683,7 +1690,7 @@ add_executable(native_fighter_target_test tests/native/fighter_target_test.c)
 target_include_directories(native_fighter_target_test PRIVATE src extern/dolphin/include)
 target_compile_definitions(native_fighter_target_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_link_libraries(native_fighter_target_test PRIVATE melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-target_link_options(native_fighter_target_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_fighter_target_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_fighter_target_test)
 add_test(NAME native_fighter_target COMMAND native_fighter_target_test)
 
@@ -2169,7 +2176,7 @@ target_include_directories(native_fighter_yoshi_stock_physics_test PRIVATE src e
 target_compile_definitions(native_fighter_yoshi_stock_physics_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_link_libraries(native_fighter_yoshi_stock_physics_test PRIVATE melee_runtime
     aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-target_link_options(native_fighter_yoshi_stock_physics_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_fighter_yoshi_stock_physics_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_fighter_yoshi_stock_physics_test)
 
 add_executable(native_fighter_link_spin_script_test
@@ -2226,7 +2233,7 @@ target_compile_definitions(native_content_tool PRIVATE
 target_link_libraries(native_content_tool PRIVATE
     melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
     aurora_dvd aurora_card aurora_thp)
-target_link_options(native_content_tool PRIVATE "LINKER:/opt:ref")
+target_link_options(native_content_tool PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_content_tool)
 add_test(NAME native_agent_tool COMMAND Python3::Interpreter
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/agent_tool_test.py"
@@ -2244,7 +2251,7 @@ add_executable(native_workshop_connection_test tests/native/workshop_connection_
 target_include_directories(native_workshop_connection_test PRIVATE src extern/dolphin/include)
 target_compile_definitions(native_workshop_connection_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS)
 target_link_libraries(native_workshop_connection_test PRIVATE melee_runtime)
-target_link_options(native_workshop_connection_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_workshop_connection_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 add_test(NAME native_workshop_connection COMMAND native_workshop_connection_test)
 add_executable(native_fighter_snapshot_test tests/native/fighter_snapshot_test.cpp)
 target_include_directories(native_fighter_snapshot_test PRIVATE src extern/dolphin/include)
@@ -2252,7 +2259,7 @@ target_compile_definitions(native_fighter_snapshot_test PRIVATE MELEE_NATIVE=1 _
 target_link_libraries(native_fighter_snapshot_test PRIVATE
     melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
     aurora_dvd aurora_card aurora_thp)
-target_link_options(native_fighter_snapshot_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_fighter_snapshot_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_fighter_snapshot_test)
 add_test(NAME native_fighter_snapshot COMMAND Python3::Interpreter
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/fighter_snapshot_test.py"
@@ -2317,7 +2324,10 @@ target_link_libraries(melee_runtime PUBLIC melee_math LibJuice::LibJuice yyjson 
 if(WIN32)
     target_link_libraries(melee_runtime PUBLIC ws2_32 winhttp bcrypt crypt32 comdlg32 windowscodecs ole32 advapi32)
 else()
-    target_link_libraries(melee_runtime PUBLIC m dl)
+    # The native shell finds system stand-ins for its Windows UI fonts.
+    find_package(Fontconfig REQUIRED)
+    target_link_libraries(melee_game PRIVATE Fontconfig::Fontconfig)
+    target_link_libraries(melee_runtime PUBLIC m dl Fontconfig::Fontconfig)
 endif()
 target_link_libraries(melee_game PRIVATE ZLIB::ZLIB)
 target_link_libraries(melee_runtime PUBLIC ZLIB::ZLIB)
@@ -2409,7 +2419,7 @@ target_include_directories(native_connection_probe PRIVATE
     src extern/dolphin/include)
 target_compile_definitions(native_connection_probe PRIVATE
     MELEE_NATIVE=1 MELEE_CONNECTION_PROBE=1 _CRT_SECURE_NO_WARNINGS)
-target_link_options(native_connection_probe PRIVATE "LINKER:/opt:ref")
+target_link_options(native_connection_probe PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 target_link_libraries(native_connection_probe PRIVATE
     melee_runtime aurora_main aurora_os aurora_gx aurora_vi aurora_pad
     aurora_mtx aurora_dvd aurora_card aurora_thp
@@ -2459,7 +2469,7 @@ target_compile_definitions(native_fighter_laser_parity_test PRIVATE
     MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_link_libraries(native_fighter_laser_parity_test PRIVATE melee_runtime
     aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-target_link_options(native_fighter_laser_parity_test PRIVATE "LINKER:/errorlimit:0" "LINKER:/opt:ref")
+target_link_options(native_fighter_laser_parity_test PRIVATE ${MELEE_LINK_ALL_ERRORS} ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_fighter_laser_parity_test)
 add_test(NAME native_fighter_laser_parity COMMAND native_fighter_laser_parity_test
     "$<TARGET_FILE:native_fighter_laser_fixture>" "$<TARGET_FILE:native_fighter_projectile_launch_fixture>")
@@ -2484,7 +2494,7 @@ add_executable(native_fighter_blaster_model_parity_test tests/native/blaster_mod
 target_include_directories(native_fighter_blaster_model_parity_test PRIVATE src extern/dolphin/include)
 target_compile_definitions(native_fighter_blaster_model_parity_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_link_libraries(native_fighter_blaster_model_parity_test PRIVATE melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-target_link_options(native_fighter_blaster_model_parity_test PRIVATE "LINKER:/errorlimit:0" "LINKER:/opt:ref")
+target_link_options(native_fighter_blaster_model_parity_test PRIVATE ${MELEE_LINK_ALL_ERRORS} ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_fighter_blaster_model_parity_test)
 add_test(NAME native_fighter_blaster_model_parity COMMAND native_fighter_blaster_model_parity_test
     "$<TARGET_FILE:native_fighter_blaster_model_fixture>" "$<TARGET_FILE:native_fighter_article_signals_fixture>")
@@ -2493,7 +2503,7 @@ add_executable(native_fighter_article_links_test tests/native/article_links_test
 target_include_directories(native_fighter_article_links_test PRIVATE src extern/dolphin/include)
 target_compile_definitions(native_fighter_article_links_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_link_libraries(native_fighter_article_links_test PRIVATE melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx aurora_dvd aurora_card aurora_thp)
-target_link_options(native_fighter_article_links_test PRIVATE "LINKER:/errorlimit:0" "LINKER:/opt:ref")
+target_link_options(native_fighter_article_links_test PRIVATE ${MELEE_LINK_ALL_ERRORS} ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_fighter_article_links_test)
 add_test(NAME native_fighter_article_links COMMAND native_fighter_article_links_test)
 
@@ -2551,7 +2561,7 @@ add_executable(native_article_creation_test tests/native/article_creation_test.c
 target_include_directories(native_article_creation_test PRIVATE src extern/dolphin/include)
 target_compile_definitions(native_article_creation_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_compile_options(native_article_creation_test PRIVATE -ffunction-sections -fdata-sections)
-target_link_options(native_article_creation_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_article_creation_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 add_test(NAME native_article_creation COMMAND native_article_creation_test)
 
 add_executable(native_article_refs_test tests/native/article_refs_test.c
@@ -2944,9 +2954,24 @@ target_compile_definitions(native_fighter_visibility_import_test PRIVATE
 target_link_libraries(native_fighter_visibility_import_test PRIVATE
     melee_runtime aurora_os aurora_gx aurora_vi aurora_pad aurora_mtx
     aurora_dvd aurora_card aurora_thp)
-target_link_options(native_fighter_visibility_import_test PRIVATE "LINKER:/opt:ref")
+target_link_options(native_fighter_visibility_import_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
 aurora_copy_runtime_dlls(native_fighter_visibility_import_test)
 add_test(NAME native_fighter_visibility_import COMMAND
     native_fighter_visibility_import_test "${MELEE_ISO}")
 
 include(cmake/NativePoseScriptTests.cmake)
+
+if(NOT WIN32)
+    # Keep last so it sees every executable above. Each one gets the compat
+    # layer's out-of-line state, and --wrap=fopen routes direct fopen calls
+    # through its '\' to '/' conversion (src/compat/linux/fmwin_compat.c).
+    add_library(fmwin_compat OBJECT src/compat/linux/fmwin_compat.c)
+    get_property(_native_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_target IN LISTS _native_targets)
+        get_target_property(_type ${_target} TYPE)
+        if(_type STREQUAL "EXECUTABLE")
+            target_link_libraries(${_target} PRIVATE fmwin_compat)
+            target_link_options(${_target} PRIVATE "LINKER:--wrap=fopen")
+        endif()
+    endforeach()
+endif()
