@@ -2,12 +2,12 @@
 #include "native_hub_catalog.h"
 #include "native_shell_css_original.h"
 #include <melee/gm/native_home.h>
-#include <melee/gm/native_paths.h>
 #include <melee/mn/native_css_original.h>
 #include <yyjson.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <cstdio>
 #include <cstring>
 

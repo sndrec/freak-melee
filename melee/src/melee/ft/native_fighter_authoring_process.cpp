@@ -1,9 +1,9 @@
 #include "native_fighter_authoring_process.h"
 #include "native_fighter_build.h"
-#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <bcrypt.h>
 #include <algorithm>
 #include <cstdio>

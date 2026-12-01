@@ -2,10 +2,10 @@
 #include "native_fighter_draft_access.h"
 #include "native_fighter_sources.h"
 #include "native_fighter_template.h"
-#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <bcrypt.h>
 #include <cstdio>
 #include <cstdlib>

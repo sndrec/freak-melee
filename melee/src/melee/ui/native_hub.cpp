@@ -14,7 +14,6 @@
 #include "native_hub_startup.h"
 #include "native_hub_startup_roster.h"
 #include "native_hub_portrait.h"
-#include <melee/gm/native_paths.h>
 #include <melee/gm/native_presentation.h>
 #include "native_hub_startup_stamp.h"
 #include "native_hub_startup_triggers.h"
@@ -51,6 +50,7 @@ extern "C" {
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

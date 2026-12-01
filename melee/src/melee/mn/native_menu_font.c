@@ -1,9 +1,9 @@
 #include "native_menu_font.h"
-#include <melee/gm/native_paths.h>
 #include <melee/lb/native_utf8.h>
 #ifdef MELEE_NATIVE
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <dolphin/gx.h>
 #include <sysdolphin/baselib/tev.h>
 #include <stdio.h>

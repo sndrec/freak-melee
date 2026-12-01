@@ -3,9 +3,9 @@
 #include "native_fighter_parameters.h"
 #include "native_fighter_action_editor.h"
 #include <melee/ft/native_source_bank.h>
-#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

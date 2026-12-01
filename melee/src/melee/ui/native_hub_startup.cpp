@@ -10,7 +10,6 @@
 #include <melee/gm/native_profile_input.h>
 #include <melee/gm/native_online_session.h>
 #include <melee/gm/native_home.h>
-#include <melee/gm/native_paths.h>
 #include <melee/mn/native_menu_scenery.h>
 extern "C" {
 #include <melee/lb/lbaudio_ax.h>
@@ -25,6 +24,7 @@ extern "C" {
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 
 NativeHubStartupState nativeHubStartup;
 namespace {

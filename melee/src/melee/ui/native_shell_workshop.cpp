@@ -6,12 +6,12 @@
 #include "native_shell_workshop_parameters.h"
 #include "native_shell_workshop_agent.h"
 #include <melee/gm/native_feedback.h>
-#include <melee/gm/native_paths.h>
 
 #ifdef MELEE_NATIVE
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <commdlg.h>
 
 #include "native_shell.h"

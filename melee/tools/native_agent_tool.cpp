@@ -2,10 +2,10 @@
 #include "native_agent_internal.h"
 #include <melee/gm/native_content_store.h>
 #include <melee/ft/native_fighter_family_project.h>
-#include <melee/gm/native_paths.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <melee/gm/native_paths.h>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>

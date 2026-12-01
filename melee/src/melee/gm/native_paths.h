@@ -12,7 +12,7 @@
 #include <string.h>
 
 #ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
+// Include after the file's own <windows.h> so its configuration applies.
 #include <windows.h>
 /// Environment variable holding the per-user data root (tests redirect it).
 #define NATIVE_DATA_ROOT_ENV "LOCALAPPDATA"
