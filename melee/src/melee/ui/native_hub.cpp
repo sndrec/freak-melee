@@ -14,6 +14,7 @@
 #include "native_hub_startup.h"
 #include "native_hub_startup_roster.h"
 #include "native_hub_portrait.h"
+#include <melee/gm/native_paths.h>
 #include <melee/gm/native_presentation.h>
 #include "native_hub_startup_stamp.h"
 #include "native_hub_startup_triggers.h"
@@ -133,7 +134,9 @@ bool nativeHub_SaveProfile()
     }
     char root_buffer[512], path[560], temporary[568];
     const char* root = nativeHubCatalog_Root(root_buffer);
-    if (!root || !SDL_CreateDirectory(root)) {
+    char directory[512];
+    if (!root || std::snprintf(directory, sizeof(directory), "%s", root) >= int(sizeof(directory)) ||
+        !SDL_CreateDirectory(nativePaths_ToNative(directory))) {
         return false;
     }
     std::snprintf(path, sizeof(path), "%s/hub-profile.txt", root);

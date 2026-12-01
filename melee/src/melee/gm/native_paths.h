@@ -71,4 +71,18 @@ static inline char* nativePaths_LastSeparator(char* path)
     return last;
 }
 
+/// Rewrites path in place for APIs outside the compat layer (SDL, std::):
+/// '\\' becomes '/' off Windows. No-op on Windows.
+static inline char* nativePaths_ToNative(char* path)
+{
+#ifndef _WIN32
+    for (char* at = path; *at != '\0'; ++at) {
+        if (*at == '\\') {
+            *at = '/';
+        }
+    }
+#endif
+    return path;
+}
+
 #endif

@@ -10,6 +10,7 @@
 #include <melee/gm/native_profile_input.h>
 #include <melee/gm/native_online_session.h>
 #include <melee/gm/native_home.h>
+#include <melee/gm/native_paths.h>
 #include <melee/mn/native_menu_scenery.h>
 extern "C" {
 #include <melee/lb/lbaudio_ax.h>
@@ -35,9 +36,11 @@ namespace {
     }
     bool save_progress()
     {
-        char file[560], temporary[568], root[512];
+        char file[560], temporary[568], root[512], native_directory[512];
         const char* directory = nativeHubCatalog_Root(root);
-        if (!directory || !SDL_CreateDirectory(directory)) return false;
+        if (!directory ||
+            std::snprintf(native_directory, sizeof(native_directory), "%s", directory) >= int(sizeof(native_directory)) ||
+            !SDL_CreateDirectory(nativePaths_ToNative(native_directory))) return false;
         if (!path(file)) return false;
         std::snprintf(temporary, sizeof(temporary), "%s.tmp", file);
         FILE* output = std::fopen(temporary, "wb");
