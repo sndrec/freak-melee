@@ -27,6 +27,14 @@ else()
     add_link_options(-fuse-ld=lld)
     set(MELEE_LINK_DISCARD_UNUSED "LINKER:--gc-sections")
     set(MELEE_LINK_ALL_ERRORS "LINKER:--error-limit=0")
+    # Win32 system libraries named in target_link_libraries below. Their APIs
+    # live in the compat layer, so these resolve to nothing instead of -l<name>.
+    foreach(win_lib ws2_32 winhttp bcrypt crypt32 comdlg32 windowscodecs ole32
+            advapi32 user32 shell32 dbghelp iphlpapi winmm)
+        add_library(${win_lib} INTERFACE)
+    endforeach()
+    # MSVC's CRT carries the math library; glibc keeps it in libm.
+    link_libraries(m)
 endif()
 set(MELEE_ISO "${CMAKE_CURRENT_SOURCE_DIR}/../Super Smash Bros. Melee (USA) (v1.02).iso"
     CACHE FILEPATH "Original USA v1.02 ISO used for native asset preparation")
@@ -2251,12 +2259,16 @@ add_test(NAME native_agent_build COMMAND Python3::Interpreter
 add_test(NAME native_agent_actions COMMAND Python3::Interpreter
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/agent_actions_test.py"
     "$<TARGET_FILE:native_content_tool>" "${MELEE_ISO}")
-add_executable(native_workshop_connection_test tests/native/workshop_connection_test.cpp)
-target_include_directories(native_workshop_connection_test PRIVATE src extern/dolphin/include)
-target_compile_definitions(native_workshop_connection_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS)
-target_link_libraries(native_workshop_connection_test PRIVATE melee_runtime)
-target_link_options(native_workshop_connection_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
-add_test(NAME native_workshop_connection COMMAND native_workshop_connection_test)
+# The Workshop connection runs over Windows named pipes; Linux builds use the
+# unsupported stub, so there is nothing to test there.
+if(WIN32)
+    add_executable(native_workshop_connection_test tests/native/workshop_connection_test.cpp)
+    target_include_directories(native_workshop_connection_test PRIVATE src extern/dolphin/include)
+    target_compile_definitions(native_workshop_connection_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS)
+    target_link_libraries(native_workshop_connection_test PRIVATE melee_runtime)
+    target_link_options(native_workshop_connection_test PRIVATE ${MELEE_LINK_DISCARD_UNUSED})
+    add_test(NAME native_workshop_connection COMMAND native_workshop_connection_test)
+endif()
 add_executable(native_fighter_snapshot_test tests/native/fighter_snapshot_test.cpp)
 target_include_directories(native_fighter_snapshot_test PRIVATE src extern/dolphin/include)
 target_compile_definitions(native_fighter_snapshot_test PRIVATE MELEE_NATIVE=1 _CRT_SECURE_NO_WARNINGS)

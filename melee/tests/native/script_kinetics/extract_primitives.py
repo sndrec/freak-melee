@@ -14,7 +14,7 @@ FUNCTIONS={
         'ftCommon_CalcSelfAccel_Deaccel','ftCommon_CalcSelfAccel_DeaccelAir',
         'ftCommon_CalcSelfAccel_DeaccelQuickAir','ftCommon_CalcSelfAccel_DeaccelQuick',
         'ftCommon_CalcSelfAccel_AccelToVelClamped','ftCommon_CalcSelfAccel_AccelToVelClampedFrom',
-        'ftCommon_CalcSelfAccel_Drift','ftCommon_CalcSelfAccel_DriftFrom',
+        'calc_air_drift','ftCommon_CalcSelfAccel_Drift','ftCommon_CalcSelfAccel_DriftFrom',
         'ftCommon_CalcSelfAccel_AccelToVel','ftCommon_CalcSelfAccel_DriftSimple',
         'ftCommon_CalcSelfAccel_DriftSimple_NoFriction','ftCommon_ClampSelfVelX',
         'ftCommon_ClampAirDrift','ftCommon_Fall','ftCommon_FallBasic','ftCommon_FallFast',

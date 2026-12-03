@@ -26,6 +26,21 @@
 extern "C" {
 #endif
 
+// MSVC declaration specifiers. Generated script and fighter modules mark their
+// entry points __declspec(dllexport) __cdecl; on ELF that is default visibility.
+#ifndef __declspec
+#define __declspec(spec) FM_DECLSPEC_##spec
+#define FM_DECLSPEC_dllexport __attribute__((visibility("default")))
+#define FM_DECLSPEC_dllimport
+#define FM_DECLSPEC_noreturn __attribute__((noreturn))
+#define FM_DECLSPEC_selectany __attribute__((weak))
+#define FM_DECLSPEC_thread __thread
+#define FM_DECLSPEC_align(n) __attribute__((aligned(n)))
+#endif
+#ifndef __cdecl
+#define __cdecl
+#endif
+
 typedef int errno_t;
 #define _stricmp strcasecmp
 #define _strnicmp strncasecmp

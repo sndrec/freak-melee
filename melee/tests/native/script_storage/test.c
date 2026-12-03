@@ -20,7 +20,7 @@ static NativeScriptParameterSlot parameter_slots[64],provided_slots[64],other_sl
 static NativeScriptStorageParameters parameters,provided,other_parameters;
 static NativeScriptSourceTree tree;
 static NativeScriptIRArena arena;
-static NativeScriptProgramIndex index;
+static NativeScriptProgramIndex program_index;
 static NativeScriptStorageLayout layout;
 static NativeScriptDiagnostic diagnostic;
 static unsigned checks,ticks;
@@ -29,14 +29,14 @@ static uint32_t article_owner;
 
 static uint32_t value_id(uint32_t owner,const char* name)
 {
-    for(uint32_t i=0;i<index.value_count;++i)if(index.values[i].owner==owner&&nativeScriptSource_SpanEquals(&tree,index.values[i].name,name))
-        return (index.values[i].parameter?NATIVE_SCRIPT_PARAMETER_SEMANTIC:NATIVE_SCRIPT_STATE_SEMANTIC)|i;
+    for(uint32_t i=0;i<program_index.value_count;++i)if(program_index.values[i].owner==owner&&nativeScriptSource_SpanEquals(&tree,program_index.values[i].name,name))
+        return (program_index.values[i].parameter?NATIVE_SCRIPT_PARAMETER_SEMANTIC:NATIVE_SCRIPT_STATE_SEMANTIC)|i;
     fprintf(stderr,"Missing declaration %u.%s\n",owner,name);exit(1);
 }
 
 static uint32_t function_id(uint32_t owner,const char* name)
 {
-    for(uint32_t i=0;i<index.function_count;++i)if(index.functions[i].owner==owner&&!index.functions[i].callback&&nativeScriptSource_SpanEquals(&tree,index.functions[i].name,name))return i;
+    for(uint32_t i=0;i<program_index.function_count;++i)if(program_index.functions[i].owner==owner&&!program_index.functions[i].callback&&nativeScriptSource_SpanEquals(&tree,program_index.functions[i].name,name))return i;
     fprintf(stderr,"Missing helper %u.%s\n",owner,name);exit(1);
 }
 
@@ -52,15 +52,15 @@ static void initialize(const char* path)
     FILE* input=fopen(path,"rb");CHECK(input!=NULL);size_t count=fread(source,1,sizeof(source)-1,input);CHECK(!ferror(input)&&feof(input));fclose(input);source[count]=0;
     tree=(NativeScriptSourceTree){source,(uint32_t)count,syntax,0,512};CHECK(nativeScriptSource_Parse(&tree,&diagnostic));
     arena=(NativeScriptIRArena){source,(uint32_t)count,nodes,0,2048,arguments,0,1024};
-    index=(NativeScriptProgramIndex){.tree=&tree,.expressions=&arena,.functions=functions,.function_capacity=32,
+    program_index=(NativeScriptProgramIndex){.tree=&tree,.expressions=&arena,.functions=functions,.function_capacity=32,
         .parameters=function_parameters,.parameter_capacity=64,.values=declarations,.value_capacity=64,
         .event_signature=nativeScriptEvents_Signature};
-    CHECK(nativeScriptProgram_Index(&index,&diagnostic));
+    CHECK(nativeScriptProgram_Index(&program_index,&diagnostic));
     article_owner=UINT32_MAX;for(uint32_t i=0;i<tree.count;++i)if(tree.nodes[i].kind==NativeScriptSource_Article)article_owner=i;
     CHECK(article_owner!=UINT32_MAX);
     layout=(NativeScriptStorageLayout){.fields=fields,.field_capacity=64,.owners=owners,.owner_capacity=16};
-    CHECK(nativeScriptStorage_BuildLayout(&layout,&index,&diagnostic));
-    CHECK(layout.field_count==index.value_count&&layout.owner_count==2&&layout.identity);
+    CHECK(nativeScriptStorage_BuildLayout(&layout,&program_index,&diagnostic));
+    CHECK(layout.field_count==program_index.value_count&&layout.owner_count==2&&layout.identity);
     CHECK(nativeScriptStorage_Owner(&layout,0)->state_bytes==84);
     CHECK(nativeScriptStorage_Owner(&layout,article_owner)->state_bytes==24);
     uint32_t single=value_id(0,"single")&UINT32_C(0x0fffffff);
@@ -198,14 +198,14 @@ static void vm_tests(void)
 {
     NativeScriptInstruction instructions[2048];NativeScriptFunctionCode code[32];NativeScriptLocal locals[64];
     memset(code,0,sizeof(code));
-    NativeScriptProgramCompiler compiler={.index=&index,.locals=locals,.local_capacity=64};
-    NativeScriptBytecodeBuilder builder={.instructions=instructions,.instruction_capacity=2048,.functions=code,.function_count=index.function_count};
+    NativeScriptProgramCompiler compiler={.index=&program_index,.locals=locals,.local_capacity=64};
+    NativeScriptBytecodeBuilder builder={.instructions=instructions,.instruction_capacity=2048,.functions=code,.function_count=program_index.function_count};
     const uint32_t helpers[]={function_id(0,"ReadImported"),function_id(0,"Tick"),function_id(article_owner,"Tick")};
-    for(unsigned i=0;i<index.function_count;++i) {
+    for(unsigned i=0;i<program_index.function_count;++i) {
         NativeScriptStatementCompiler body;CHECK(nativeScriptProgram_CompileBody(&compiler,i,&body,&diagnostic));
-        CHECK(nativeScriptBytecode_Compile(&builder,&body,index.functions[i].source_node,i,(uint16_t)index.functions[i].parameter_count,&diagnostic));
+        CHECK(nativeScriptBytecode_Compile(&builder,&body,program_index.functions[i].source_node,i,(uint16_t)program_index.functions[i].parameter_count,&diagnostic));
     }
-    NativeScriptBytecodeProgram program={source,tree.source_bytes,instructions,builder.instruction_count,code,index.function_count,false}; { NativeScriptDiagnostic preparation={0}; if(!nativeScriptBytecode_Prepare(&program,&preparation)){fprintf(stderr,"bytecode preparation: %s\n",preparation.message);abort();} }
+    NativeScriptBytecodeProgram program={source,tree.source_bytes,instructions,builder.instruction_count,code,program_index.function_count,false}; { NativeScriptDiagnostic preparation={0}; if(!nativeScriptBytecode_Prepare(&program,&preparation)){fprintf(stderr,"bytecode preparation: %s\n",preparation.message);abort();} }
     NativeScriptValue registers[1024];NativeScriptVMFrame frames[16];NativeScriptVM vm={.registers=registers,.register_capacity=1024,.frames=frames,.frame_capacity=16};
     NativeScriptVMHost host={.source_alive=alive,.read=host_read,.write=host_write};
     uint8_t bytes[128],snapshot_bytes[128];NativeScriptStorageInstance instance;
@@ -243,7 +243,7 @@ static void vm_tests(void)
 
 static void rejected_layout_tests(void)
 {
-    NativeScriptValueDeclaration modified[64];memcpy(modified,declarations,sizeof(modified));NativeScriptProgramIndex invalid=index;invalid.values=modified;
+    NativeScriptValueDeclaration modified[64];memcpy(modified,declarations,sizeof(modified));NativeScriptProgramIndex invalid=program_index;invalid.values=modified;
     NativeScriptStorageField rejected_fields[64];NativeScriptStorageOwner rejected_owners[16];
     NativeScriptStorageLayout rejected={.fields=rejected_fields,.field_capacity=64,.owners=rejected_owners,.owner_capacity=16};
     modified[1].byte_offset=0;CHECK(!nativeScriptStorage_BuildLayout(&rejected,&invalid,&diagnostic)&&rejected.field_count==0);
@@ -285,6 +285,6 @@ static void empty_owner_tests(void)
 int main(int argc,char** argv)
 {
     CHECK(argc==2);initialize(argv[1]);parameter_tests();field_tests();snapshot_tests();vm_tests();rejected_layout_tests();empty_owner_tests();
-    printf("{\"checks\":%u,\"vm_ticks\":%u,\"declarations\":%u,\"owners\":%u,\"status\":\"PASS owned typed storage and VM snapshot replay\"}\n",checks,ticks,index.value_count,layout.owner_count);
+    printf("{\"checks\":%u,\"vm_ticks\":%u,\"declarations\":%u,\"owners\":%u,\"status\":\"PASS owned typed storage and VM snapshot replay\"}\n",checks,ticks,program_index.value_count,layout.owner_count);
     return 0;
 }

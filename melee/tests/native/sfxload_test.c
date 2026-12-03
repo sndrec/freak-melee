@@ -21,7 +21,7 @@ void __assert(char* file, u32 line, char* expression)
     fprintf(stderr, "%s:%u: %s\n", file, (unsigned) line, expression); abort();
 }
 void OSReport(char* format, ...) {}
-void* OSAllocFromHeap(int heap, unsigned long size)
+void* OSAllocFromHeap(int heap, unsigned int size)
 {
     ++allocations; return calloc(1, size);
 }

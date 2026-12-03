@@ -33,7 +33,7 @@ typedef struct Lifetime { void* source;uint32_t generation;bool alive; } Lifetim
 static Lifetime life;
 static NativeScriptVM vm;
 static NativeScriptBytecodeProgram program;
-static NativeScriptProgramIndex index;
+static NativeScriptProgramIndex program_index;
 static NativeScriptVMHost host;
 static NativeScriptEventPayloadPool pool;
 static uint32_t inner,signal_inner;
@@ -111,7 +111,7 @@ static NativeScriptVMStatus entry(uint32_t function,NativeScriptRuntimeContext* 
     const NativeScriptValue* arguments,uint32_t count,NativeScriptValue* result)
 {
     NativeScriptDiagnostic diagnostic;NativeScriptEventResolution event;
-    CHECK(nativeScriptEvents_Resolve(index.tree,&syntax[functions[function].source_node],&event,&diagnostic));
+    CHECK(nativeScriptEvents_Resolve(program_index.tree,&syntax[functions[function].source_node],&event,&diagnostic));
     Runtime runtime={0};NativeScriptRuntimeContext call=*context;call.user=&runtime;
     CHECK(nativeScriptEventPayload_Push(&pool,event.event_id,&call,alive,arguments,count, NULL,&runtime.payload,&diagnostic));
     uint32_t typed_count;const NativeScriptValue* typed=nativeScriptEventPayload_Arguments(&pool,runtime.payload,&call,alive,&typed_count,&diagnostic);
@@ -132,7 +132,7 @@ static bool invoke(NativeScriptRuntimeContext* context,uint32_t semantic,const N
         CHECK(pool.depth==depth && vm.depth==vm_depth && vm.register_top==top);
         if (semantic==Reenter) CHECK(nested.type==NativeScriptType_I32 && nested.as.i64==777);
         // A nested descriptor cannot borrow an outer property's same-type slot.
-        NativeScriptEventResolution inner_event;CHECK(nativeScriptEvents_Resolve(index.tree,&syntax[functions[inner].source_node],&inner_event,diagnostic));
+        NativeScriptEventResolution inner_event;CHECK(nativeScriptEvents_Resolve(program_index.tree,&syntax[functions[inner].source_node],&inner_event,diagnostic));
         if (semantic==Reenter) {
             NativeScriptValue sentinel=i32(-999);
             uint32_t foreign=NATIVE_SCRIPT_EVENT_VALUE_SEMANTIC|(inner_event.event_id*4);
@@ -157,8 +157,8 @@ static bool invoke(NativeScriptRuntimeContext* context,uint32_t semantic,const N
 
 static uint32_t callback(const char* name,unsigned occurrence)
 {
-    for (uint32_t i=0;i<index.function_count;++i) if (functions[i].callback &&
-        nativeScriptSource_SpanEquals(index.tree,functions[i].name,name)) {
+    for (uint32_t i=0;i<program_index.function_count;++i) if (functions[i].callback &&
+        nativeScriptSource_SpanEquals(program_index.tree,functions[i].name,name)) {
         if (!occurrence--) return i;
     }
     CHECK(false);return UINT32_MAX;
@@ -167,12 +167,12 @@ static uint32_t callback(const char* name,unsigned occurrence)
 static void resolver_failures(uint32_t callback_node)
 {
     NativeScriptDiagnostic diagnostic;NativeScriptEventPayloadResolverContext context;
-    CHECK(nativeScriptEventPayload_ResolverContext(index.tree,callback_node,&context,&diagnostic));
+    CHECK(nativeScriptEventPayload_ResolverContext(program_index.tree,callback_node,&context,&diagnostic));
     const NativeScriptSourceNode* body=&syntax[syntax[callback_node].first_child];
     NativeScriptIRNode node={.kind=NativeScriptIR_Name,.source=body->source};
     const char* marker=strstr(source+body->source.offset,"event");CHECK(marker!=NULL);
     node.text_offset=(uint32_t)(marker-source);node.text_length=5;node.source.offset=node.text_offset;node.source.length=5;
-    NativeScriptIRArena arena={source,index.tree->source_bytes,expressions,0,4096,arguments,0,4096};NativeScriptIRResolution result;
+    NativeScriptIRArena arena={source,program_index.tree->source_bytes,expressions,0,4096,arguments,0,4096};NativeScriptIRResolution result;
     CHECK(nativeScriptEventPayload_TryResolve(&context,&arena,&node,&result,&diagnostic)==1);
     CHECK(result.type==NativeScriptType_Namespace);
     const char* helper_value=strstr(source,"value + 1");CHECK(helper_value!=NULL);
@@ -209,13 +209,13 @@ int main(int argc,char** argv)
     uint32_t bytes=(uint32_t)fread(source,1,sizeof(source)-1,file);fclose(file);
     NativeScriptDiagnostic diagnostic;NativeScriptSourceTree tree={source,bytes,syntax,0,1024};CHECK(nativeScriptSource_Parse(&tree,&diagnostic));
     NativeScriptIRArena arena={source,bytes,expressions,0,4096,arguments,0,4096};
-    index=(NativeScriptProgramIndex){.tree=&tree,.expressions=&arena,.functions=functions,.function_capacity=128,
+    program_index=(NativeScriptProgramIndex){.tree=&tree,.expressions=&arena,.functions=functions,.function_capacity=128,
         .parameters=parameters,.parameter_capacity=128,.values=values,.value_capacity=128,.event_signature=nativeScriptEvents_Signature};
-    CHECK(nativeScriptProgram_Index(&index,&diagnostic));
-    NativeScriptProgramCompiler compiler={.index=&index,.native_bindings=resolve,.locals=locals,.local_capacity=128};
+    CHECK(nativeScriptProgram_Index(&program_index,&diagnostic));
+    NativeScriptProgramCompiler compiler={.index=&program_index,.native_bindings=resolve,.locals=locals,.local_capacity=128};
     NativeScriptBytecodeBuilder builder={.instructions=instructions,.instruction_capacity=4096,.functions=code,
-        .function_count=index.function_count,.describe_call=describe};
-    for (uint32_t i=0;i<index.function_count;++i) {
+        .function_count=program_index.function_count,.describe_call=describe};
+    for (uint32_t i=0;i<program_index.function_count;++i) {
         NativeScriptEventPayloadResolverContext context;
         if (functions[i].callback) {CHECK(nativeScriptEventPayload_ResolverContext(&tree,functions[i].source_node,&context,&diagnostic));compiler.native_binding_context=&context;}
         else compiler.native_binding_context=NULL;
@@ -223,7 +223,7 @@ int main(int argc,char** argv)
         if (!nativeScriptProgram_CompileBody(&compiler,i,&body,&diagnostic)) {fprintf(stderr,"compile line%u %s\n",diagnostic.source.line,diagnostic.message);return 1;}
         CHECK(nativeScriptBytecode_Compile(&builder,&body,functions[i].source_node,i,(uint16_t)functions[i].parameter_count,&diagnostic));
     }
-    program=(NativeScriptBytecodeProgram){source,bytes,instructions,builder.instruction_count,code,index.function_count,false}; { NativeScriptDiagnostic preparation={0}; if(!nativeScriptBytecode_Prepare(&program,&preparation)){fprintf(stderr,"bytecode preparation: %s\n",preparation.message);abort();} }
+    program=(NativeScriptBytecodeProgram){source,bytes,instructions,builder.instruction_count,code,program_index.function_count,false}; { NativeScriptDiagnostic preparation={0}; if(!nativeScriptBytecode_Prepare(&program,&preparation)){fprintf(stderr,"bytecode preparation: %s\n",preparation.message);abort();} }
     vm=(NativeScriptVM){.registers=registers,.register_capacity=4096,.frames=vm_frames,.frame_capacity=32};
     pool=(NativeScriptEventPayloadPool){.frames=payload_frames,.capacity=16};host=(NativeScriptVMHost){alive,read_value,write_value,invoke};
 #ifdef _WIN32
@@ -293,7 +293,7 @@ int main(int argc,char** argv)
 #ifdef _WIN32
     CHECK(VirtualFree(actor,0,MEM_RELEASE)!=0);
 #endif
-    uint32_t accepted_functions=index.function_count;
+    uint32_t accepted_functions=program_index.function_count;
     bad_source("action A:\n    on action_metadata:\n        event.metadata = 1\n","not writable");
     bad_source("action A:\n    on action_metadata:\n        return event.prediction_frames\n","Unrecognized property");
     bad_source("action A:\n    on action_metadata:\n        return signal.value\n","namespace is unavailable");

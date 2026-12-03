@@ -90,7 +90,7 @@ extern "C" void nativeCssInteraction_CancelPointer(void) {}
 extern "C" const char* nativeOnlineSession_RoomCode(void) { return ""; }
 extern "C" bool nativeMenuScene_Active(void) { return false; }
 extern "C" void HSD_PadFlushQueue(HSD_FlushType) {}
-extern "C" void lbInput_RebaseClock(uint64_t) {}
+extern "C" void lbInput_RebaseClock(u64) {}
 bool nativeShellWorkshop_IsOpen() { return false; }
 bool nativeShellWorkshop_IsTesting() { return false; }
 bool nativeShellWorkshopEditor_IsModelMode() { return false; }

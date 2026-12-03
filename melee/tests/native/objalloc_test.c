@@ -32,7 +32,7 @@ OSHeapHandle HSD_GetHeap(void)
     exit(1);
 }
 
-long OSCheckHeap(int heap)
+int OSCheckHeap(int heap)
 {
     fputs("Unexpected OS heap query\n", stderr);
     exit(1);

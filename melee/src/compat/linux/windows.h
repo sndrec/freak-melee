@@ -11,6 +11,8 @@
 #define _GNU_SOURCE 1
 #endif
 #include <dirent.h>
+#include <dlfcn.h>
+#include <link.h>
 #include <errno.h>
 #include <execinfo.h>
 #include <fcntl.h>
@@ -120,6 +122,8 @@ typedef DWORD LCID;
 #define ERROR_SHARING_VIOLATION 32
 #define ERROR_FILE_EXISTS 80
 #define ERROR_INVALID_PARAMETER 87
+#define ERROR_MOD_NOT_FOUND 126
+#define ERROR_PROC_NOT_FOUND 127
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_NO_MORE_FILES 18
 #define ERROR_ALREADY_EXISTS 183
@@ -633,6 +637,14 @@ FMWIN_INLINE BOOL RemoveDirectoryA(const char* name)
     return TRUE;
 }
 
+FMWIN_INLINE BOOL RemoveDirectoryW(const WCHAR* name)
+{
+    char* p = fmwin_path_from_wide(name, -1);
+    BOOL r = RemoveDirectoryA(p);
+    free(p);
+    return r;
+}
+
 FMWIN_INLINE BOOL CreateDirectoryA(const char* name, LPSECURITY_ATTRIBUTES sa)
 {
     (void) sa;
@@ -920,11 +932,19 @@ FMWIN_INLINE DWORD GetTempPathA(DWORD cap, char* buf)
     return (DWORD) n;
 }
 
+extern char __executable_start;
 FMWIN_INLINE DWORD GetModuleFileNameA(HMODULE m, char* buf, DWORD cap)
 {
-    (void) m;
     char tmp[PATH_MAX];
-    ssize_t n = readlink("/proc/self/exe", tmp, sizeof(tmp) - 1);
+    ssize_t n;
+    struct link_map* map = NULL;
+    if (m != NULL && m != (HMODULE) &__executable_start &&
+        dlinfo(m, RTLD_DI_LINKMAP, &map) == 0 && map && map->l_name && map->l_name[0]) {
+        n = (ssize_t) strnlen(map->l_name, sizeof(tmp) - 1);
+        memcpy(tmp, map->l_name, (size_t) n);
+    } else {
+        n = readlink("/proc/self/exe", tmp, sizeof(tmp) - 1);
+    }
     if (n < 0) return 0;
     tmp[n] = 0;
     if ((DWORD) n + 1 > cap) { if (cap) { memcpy(buf, tmp, cap - 1); buf[cap - 1] = 0; } SetLastError(ERROR_INSUFFICIENT_BUFFER); return cap; }
@@ -1242,12 +1262,74 @@ FMWIN_INLINE BOOL VirtualProtect(void* addr, SIZE_T size, DWORD protect, DWORD* 
 #define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x100
 // Only the executable itself is a module: its load address lets crash reports
 // and traces print image offsets, as on Windows.
-extern char __executable_start;
-FMWIN_INLINE HMODULE GetModuleHandleA(const char* n) { return n ? NULL : (HMODULE) &__executable_start; }
-FMWIN_INLINE HMODULE GetModuleHandleW(const WCHAR* n) { return n ? NULL : (HMODULE) &__executable_start; }
-FMWIN_INLINE HMODULE LoadLibraryExA(const char* n, HANDLE f, DWORD fl) { (void) n; (void) f; (void) fl; SetLastError(ERROR_FILE_NOT_FOUND); return NULL; }
-FMWIN_INLINE FARPROC GetProcAddress(HMODULE m, const char* n) { (void) m; (void) n; return NULL; }
-FMWIN_INLINE BOOL FreeLibrary(HMODULE m) { (void) m; return TRUE; }
+// The executable's handle is its load address, so crash reports and traces can
+// print image offsets as on Windows. Other modules are dlopen handles, opened
+// RTLD_LOCAL because every fighter module exports the same entry point names.
+#define GET_MODULE_HANDLE_EX_FLAG_PIN 0x1
+#define GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT 0x2
+#define GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS 0x4
+FMWIN_INLINE HMODULE GetModuleHandleA(const char* n)
+{
+    if (!n) return (HMODULE) &__executable_start;
+    void* h = dlopen(n, RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);
+    if (h) dlclose(h); // GetModuleHandle does not take a reference
+    else SetLastError(ERROR_MOD_NOT_FOUND);
+    return (HMODULE) h;
+}
+FMWIN_INLINE HMODULE GetModuleHandleW(const WCHAR* n)
+{
+    if (!n) return (HMODULE) &__executable_start;
+    char tmp[PATH_MAX];
+    if (!WideCharToMultiByte(CP_UTF8, 0, n, -1, tmp, sizeof(tmp), NULL, NULL)) return NULL;
+    return GetModuleHandleA(tmp);
+}
+FMWIN_INLINE BOOL GetModuleHandleExA(DWORD flags, const char* n, HMODULE* out)
+{
+    if (!out) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    *out = NULL;
+    const char* file = n;
+    Dl_info info;
+    if (flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) {
+        if (!dladdr((const void*) n, &info) || !info.dli_fname) { SetLastError(ERROR_MOD_NOT_FOUND); return FALSE; }
+        if (info.dli_fbase == (void*) &__executable_start) { *out = (HMODULE) &__executable_start; return TRUE; }
+        file = info.dli_fname;
+    }
+    if (!file) { *out = (HMODULE) &__executable_start; return TRUE; }
+    void* h = dlopen(file, RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD |
+                           ((flags & GET_MODULE_HANDLE_EX_FLAG_PIN) ? RTLD_NODELETE : 0));
+    if (!h) { SetLastError(ERROR_MOD_NOT_FOUND); return FALSE; }
+    if (flags & GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT) dlclose(h);
+    *out = (HMODULE) h;
+    return TRUE;
+}
+FMWIN_INLINE HMODULE LoadLibraryExA(const char* n, HANDLE f, DWORD fl)
+{
+    (void) f; (void) fl;
+    if (!n || !*n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    void* h = dlopen(n, RTLD_NOW | RTLD_LOCAL);
+    if (!h) SetLastError(ERROR_MOD_NOT_FOUND);
+    return (HMODULE) h;
+}
+FMWIN_INLINE HMODULE LoadLibraryA(const char* n) { return LoadLibraryExA(n, NULL, 0); }
+FMWIN_INLINE HMODULE LoadLibraryExW(const WCHAR* n, HANDLE f, DWORD fl)
+{
+    char tmp[PATH_MAX];
+    if (!n || !WideCharToMultiByte(CP_UTF8, 0, n, -1, tmp, sizeof(tmp), NULL, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    return LoadLibraryExA(tmp, f, fl);
+}
+FMWIN_INLINE HMODULE LoadLibraryW(const WCHAR* n) { return LoadLibraryExW(n, NULL, 0); }
+FMWIN_INLINE FARPROC GetProcAddress(HMODULE m, const char* n)
+{
+    void* h = (!m || m == (HMODULE) &__executable_start) ? RTLD_DEFAULT : (void*) m;
+    void* p = n ? dlsym(h, n) : NULL;
+    if (!p) SetLastError(ERROR_PROC_NOT_FOUND);
+    return (FARPROC) p;
+}
+FMWIN_INLINE BOOL FreeLibrary(HMODULE m)
+{
+    if (!m || m == (HMODULE) &__executable_start) return TRUE;
+    return dlclose(m) == 0;
+}
 FMWIN_INLINE HWND GetActiveWindow(void) { return NULL; }
 
 FMWIN_INLINE HANDLE LocalFree(HANDLE p) { free(p); return NULL; }
@@ -1294,6 +1376,25 @@ FMWIN_INLINE UINT GetTempFileNameA(const char* dir, const char* prefix, UINT uni
     if (fd < 0) { SetLastError(fmwin_error_from_errno(errno)); return 0; }
     close(fd);
     return 1;
+}
+FMWIN_INLINE DWORD GetTempPathW(DWORD cap, WCHAR* buf)
+{
+    char tmp[PATH_MAX];
+    DWORD n = GetTempPathA(sizeof(tmp), tmp);
+    if (!n || n >= sizeof(tmp)) return 0;
+    int need = MultiByteToWideChar(CP_UTF8, 0, tmp, -1, NULL, 0);
+    if ((DWORD) need > cap) return (DWORD) need;
+    MultiByteToWideChar(CP_UTF8, 0, tmp, -1, buf, (int) cap);
+    return (DWORD) need - 1;
+}
+FMWIN_INLINE UINT GetTempFileNameW(const WCHAR* dir, const WCHAR* prefix, UINT unique, WCHAR* out)
+{
+    char d[PATH_MAX], p[16], o[PATH_MAX];
+    if (!WideCharToMultiByte(CP_UTF8, 0, dir, -1, d, sizeof(d), NULL, NULL) ||
+        !WideCharToMultiByte(CP_UTF8, 0, prefix, -1, p, sizeof(p), NULL, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    UINT r = GetTempFileNameA(d, p, unique, o);
+    if (r && !MultiByteToWideChar(CP_UTF8, 0, o, -1, out, MAX_PATH)) return 0;
+    return r;
 }
 FMWIN_INLINE USHORT CaptureStackBackTrace(DWORD skip, DWORD count, void** frames, DWORD* hash)
 {
@@ -1369,6 +1470,8 @@ FMWIN_INLINE ULONG RemoveVectoredExceptionHandler(void* h)
 #include <unistd.h>
 #define STARTF_USESTDHANDLES 0x100
 #define CREATE_NO_WINDOW 0x08000000
+#define CREATE_SUSPENDED 0x00000004
+#define STILL_ACTIVE 259
 #define EXTENDED_STARTUPINFO_PRESENT 0x00080000
 #define PROC_THREAD_ATTRIBUTE_HANDLE_LIST 0x00020002
 typedef void* LPPROC_THREAD_ATTRIBUTE_LIST;
@@ -1407,7 +1510,7 @@ FMWIN_INLINE void* fmwin_proc_waiter(void* p)
 FMWIN_INLINE BOOL CreateProcessA(const char* app, char* cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inherit,
                                  DWORD flags, void* env, const char* dir, STARTUPINFOA* si, PROCESS_INFORMATION* pi)
 {
-    (void) pa; (void) ta; (void) flags; (void) env;
+    (void) pa; (void) ta; (void) env;
     char* argv[64]; int argc = 0;
     char* copy = strdup(cmd ? cmd : app);
     for (char* c = copy; *c && argc < 63;) {
@@ -1423,9 +1526,21 @@ FMWIN_INLINE BOOL CreateProcessA(const char* app, char* cmd, LPSECURITY_ATTRIBUT
         HANDLE hs[3] = {si->hStdInput, si->hStdOutput, si->hStdError};
         for (int i = 0; i < 3; ++i) if (hs[i] && hs[i] != INVALID_HANDLE_VALUE) fds[i] = ((fmwin_obj*) hs[i])->fd;
     }
+    // A suspended child waits on a pipe before exec; ResumeThread releases it.
+    int gate[2] = {-1, -1};
+    if ((flags & CREATE_SUSPENDED) && pipe(gate) != 0) { free(copy); SetLastError(fmwin_error_from_errno(errno)); return FALSE; }
     pid_t pid = fork();
-    if (pid < 0) { free(copy); SetLastError(fmwin_error_from_errno(errno)); return FALSE; }
+    if (pid < 0) {
+        if (gate[0] >= 0) { close(gate[0]); close(gate[1]); }
+        free(copy); SetLastError(fmwin_error_from_errno(errno)); return FALSE;
+    }
     if (pid == 0) {
+        if (gate[0] >= 0) {
+            close(gate[1]);
+            char go;
+            while (read(gate[0], &go, 1) < 0 && errno == EINTR) {}
+            close(gate[0]);
+        }
         for (int i = 0; i < 3; ++i) if (fds[i] >= 0) dup2(fds[i], i);
         if (dir && chdir(dir) != 0) _exit(126);
         execv(app ? app : argv[0], argv);
@@ -1442,9 +1557,24 @@ FMWIN_INLINE BOOL CreateProcessA(const char* app, char* cmd, LPSECURITY_ATTRIBUT
     pthread_detach(t);
     pi->hProcess = o;
     pi->hThread = fmwin_new(FMWIN_EVENT);
+    if (gate[0] >= 0) {
+        close(gate[0]);
+        ((fmwin_obj*) pi->hThread)->fd = gate[1];
+    }
     pi->dwProcessId = (DWORD) pid;
     pi->dwThreadId = 0;
     return TRUE;
+}
+// Only the primary thread of a CREATE_SUSPENDED process can be resumed.
+FMWIN_INLINE DWORD ResumeThread(HANDLE h)
+{
+    fmwin_obj* o = (fmwin_obj*) h;
+    if (!o || o->kind != FMWIN_EVENT || o->fd < 0) return 0;
+    char go = 1;
+    while (write(o->fd, &go, 1) < 0 && errno == EINTR) {}
+    close(o->fd);
+    o->fd = -1;
+    return 1;
 }
 FMWIN_INLINE BOOL TerminateProcess(HANDLE h, UINT code) { (void) code; return kill((pid_t) ((fmwin_obj*) h)->fd, SIGKILL) == 0; }
 FMWIN_INLINE BOOL GetExitCodeProcess(HANDLE h, DWORD* code)

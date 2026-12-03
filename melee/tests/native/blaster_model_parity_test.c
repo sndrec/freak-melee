@@ -161,7 +161,7 @@ static uint32_t hash(const char* name)
     }
     return value;
 }
-static void signal(const NativeFighterArticleLogic* article, Item_GObj* object,
+static void send_signal(const NativeFighterArticleLogic* article, Item_GObj* object,
                    const char* name, float value)
 {
     for (unsigned i = 0; i < article->signal_count; ++i) {
@@ -305,13 +305,13 @@ static void check_blaster(const NativeFighterArticleLogic* article, unsigned kin
                     for (unsigned tick = 0; tick < 18; ++tick) {
                         // Original open/close callbacks (skip audio side effects).
                         if (tick == 3) {
-                            it_802AE538(&first); signal(article, &second, "open", 0);
+                            it_802AE538(&first); send_signal(article, &second, "open", 0);
                         }
                         if (tick == 7) {
-                            it_802AE608(&first); signal(article, &second, "close", 0);
+                            it_802AE608(&first); send_signal(article, &second, "close", 0);
                         }
                         if (tick == 10) {
-                            it_802AE1D0(&first); signal(article, &second, "recoil", 0);
+                            it_802AE1D0(&first); send_signal(article, &second, "recoil", 0);
                         }
                         it_803F6CA8[state].physics_updated(&first);
                         article->logic->states[state].physics_updated(&second);
@@ -324,18 +324,18 @@ static void check_blaster(const NativeFighterArticleLogic* article, unsigned kin
             live_item = &object;
     article->logic->spawned(&object);
     unsigned before = sounds;
-    signal(article, &object, "open", 0);
-    signal(article, &object, "open", 0);
+    send_signal(article, &object, "open", 0);
+    send_signal(article, &object, "open", 0);
     require(sounds == before + 1 && last_sound == (kind == 0 ? 110085 : 100081),
             "Opening should play the variant sound once per article");
-    signal(article, &object, "visibility", 2);
-    signal(article, &object, "visibility", 2);
+    send_signal(article, &object, "visibility", 2);
+    send_signal(article, &object, "visibility", 2);
     require(sounds == before + 2 && last_sound == (kind == 0 ? 110100 : 100096),
             "Hiding should play the variant sound only on a visibility change");
     for (unsigned i = 1; i < 8; ++i)
         require(joints[i].flags & JOBJ_HIDDEN, "Visibility must hide the entire model subtree");
     require(!(joints[0].flags & JOBJ_HIDDEN), "Child visibility should preserve the root");
-    signal(article, &object, "visibility", 1);
+    send_signal(article, &object, "visibility", 1);
     for (unsigned i = 1; i < 8; ++i)
         require(!(joints[i].flags & JOBJ_HIDDEN), "Visibility must restore every child");
     // Missing model branches must not advance counters.
@@ -392,7 +392,7 @@ static void check_lifecycle(const NativeFighterArticleLogic* article)
                 bool change = state != 2 && state != 5 && state != 6 &&
                     state != 7 && state != 8 && (int)state != action;
                 reset_calls();
-                signal(article, &object, "recoil", 0);
+                send_signal(article, &object, "recoil", 0);
                 HSD_GObjEvent accessory = item.on_accessory;
                 require(accessory != NULL, "Recoil did not install the accessory callback");
                 require(!article->logic->states[state].animated(&object),
@@ -447,7 +447,7 @@ static void check_lifecycle(const NativeFighterArticleLogic* article)
     item.entity = &object;
     article->logic->spawned(&object);
     require(!item.xDCC_flag.b3, "Gun must disable bounds removal when created");
-    signal(article, &object, "scale", 0.85f);
+    send_signal(article, &object, "scale", 0.85f);
     require(scale_value == 0.85f, "Attachment scaling lost its authored multiplier");
     for (unsigned i = 0; i < 2; ++i) {
         incapacitated = i != 0;
@@ -466,7 +466,7 @@ static void check_lifecycle(const NativeFighterArticleLogic* article)
     }
     item.owner = &owner; item.xDD4_itemVar.native_article.attachment_owner = &owner;
     set_handle(&fighter, 17); reset_calls();
-    signal(article, &object, "cleanup", 0);
+    send_signal(article, &object, "cleanup", 0);
     require(removals == 1 && destroyed_effects == 1 && handle(&fighter) == -1,
             "Fighter cleanup signal did not remove the attachment");
 }
@@ -547,12 +547,12 @@ int main(int argc, char** argv)
             live_item = &item_object;
             item.entity = &item_object;
             const NativeFighterArticleLogic* article = &definition->article_logics[0];
-            signal(article, &item_object, "impulse", -2.5f);
+            send_signal(article, &item_object, "impulse", -2.5f);
             float received; memcpy(&received, item.xDD4_itemVar.native_article.state, 4);
             require(received == -2.5f, "Signal value failed to reach article-local state");
             const float values[] = {3.25f, -7, 0.0625f};
             for (int i = -2; i <= 5; ++i) {
-                signal(article, &item_object, "choose", (float)i);
+                send_signal(article, &item_object, "choose", (float)i);
                 article->logic->states[2].physics_updated(&item_object);
                 require(item.pos.x == (i >= 0 && i < 3 ? values[i] : 0),
                         "Constant table bounds/value is wrong");
@@ -562,7 +562,7 @@ int main(int argc, char** argv)
             for (int i = -2; i <= 5; ++i) {
                 item.msid = 2; item.on_accessory = start_animation;
                 reset_calls();
-                signal(article, &item_object, "change", (float)i);
+                send_signal(article, &item_object, "change", (float)i);
                 bool valid = i >= 0 && i < 4;
                 require(item.msid == (valid ? i : 2) && state_changes == (unsigned)valid &&
                         item.on_accessory == (valid ? NULL : start_animation),
@@ -576,7 +576,7 @@ int main(int argc, char** argv)
             item.xDD4_itemVar.native_article.attachment_owner = &object;
             for (int bone = -1; bone <= 60; ++bone) {
                 unsigned before = attachment_calls;
-                signal(article, &item_object, "attach", (float)bone);
+                send_signal(article, &item_object, "attach", (float)bone);
                 bool valid = bone >= 0 && bone < 60;
                 require(attachment_calls == before + valid &&
                         (!valid || attached_bone == bone),
@@ -584,26 +584,26 @@ int main(int argc, char** argv)
             }
             item.xDD4_itemVar.native_article.attachment_owner = NULL;
             unsigned before = attachment_calls;
-            signal(article, &item_object, "attach", 0);
+            send_signal(article, &item_object, "attach", 0);
             require(attachment_calls == before, "Attachment accepted a missing owner");
             item.xDD4_itemVar.native_article.attachment_owner = &object;
             HSD_GObj held = { 0 };
             fighter.item_gobj = &held;
-            signal(article, &item_object, "release_preserve", 0);
+            send_signal(article, &item_object, "release_preserve", 0);
             require(release_calls == 1 && fighter.item_gobj == &held &&
                     item.owner == &object && !item.xDC8_word.flags.x14,
                     "Projectile release lost the held item or throw-damage policy");
-            signal(article, &item_object, "release", 0);
+            send_signal(article, &item_object, "release", 0);
             require(release_calls == 2 && fighter.item_gobj == NULL && item.xDC8_word.flags.x14,
                     "Default release incorrectly preserved the held slot");
-            signal(article, &item_object, "joint_effect", 0);
-            signal(article, &item_object, "collision", 0);
-            signal(article, &item_object, "collision", 1);
+            send_signal(article, &item_object, "joint_effect", 0);
+            send_signal(article, &item_object, "collision", 0);
+            send_signal(article, &item_object, "collision", 1);
             require(joint_effects == 1 && air_collisions == 1 && landing_collisions == 1,
                     "Effect/collision operations dispatched incorrectly");
-            signal(article, &item_object, "choose", 0);
+            send_signal(article, &item_object, "choose", 0);
             for (unsigned i = 0; i < 6; ++i) {
-                signal(article, &item_object, "cycle", 0);
+                send_signal(article, &item_object, "cycle", 0);
                 article->logic->states[2].physics_updated(&item_object);
                 require(item.pos.x == values[(i + 1) % 3], "Integer remainder lost its cycle");
             }
@@ -622,18 +622,18 @@ int main(int argc, char** argv)
                 for (unsigned found = 0; found < 2; ++found) {
                     target_found = found;
                     item.pos = (Vec3){8, 9, 10};
-                    signal(article, &item_object, query ? "item_target" : "fighter_target", 0);
+                    send_signal(article, &item_object, query ? "item_target" : "fighter_target", 0);
                     Vec3 expected = !found ? (Vec3){0} : query ? (Vec3){21, 22, 23} : (Vec3){11, 12, 13};
                     require(memcmp(&item.pos, &expected, sizeof(expected)) == 0 &&
                             item.xDD0_flag.b3 == (bool)found,
                             "Target query output or missing-target reset is incorrect");
                 }
             }
-            signal(article, &item_object, "steering", 0);
+            send_signal(article, &item_object, "steering", 0);
             // Melee's Z rotation uses a polynomial approximation, not sinf/cosf.
             require(fabsf(item.x40_vel.x - 0.0052758984f) < 0.00001f && fabsf(item.x40_vel.y - 0.998597753f) < 0.00001f &&
                     item.x40_vel.z == 7, "XY steering lost its axes, radians or untouched Z");
-            signal(article, &item_object, "response", 0);
+            send_signal(article, &item_object, "response", 0);
             memcpy(&received, item.xDD4_itemVar.native_article.state, 4);
             require(received == 7, "Stage callback did not reach the article's shared signal");
             for (unsigned mode = 0; mode < 3; ++mode) {
@@ -641,20 +641,20 @@ int main(int argc, char** argv)
                 item.xDD4_itemVar.native_article.attachment_owner = mode == 2 ? NULL : &object;
                 target_found = mode != 0;
                 fighter.self_vel = (Vec3){0};
-                signal(article, &item_object, "owner_update", 3.5f);
+                send_signal(article, &item_object, "owner_update", 3.5f);
                 require(fighter.self_vel.x == (mode == 1 ? 3.5f : 0) &&
                         fighter.self_vel.y == (mode == 1 ? 7 : 0),
                         "Owner function lost typed arguments or accepted a missing/nonoverlapping owner");
             }
-            signal(article, &item_object, "response", 1);
+            send_signal(article, &item_object, "response", 1);
             memcpy(&received, item.xDD4_itemVar.native_article.state, 4);
             require(received == -1, "Ground following missed the authored leave callback");
-            signal(article, &item_object, "response", 2);
+            send_signal(article, &item_object, "response", 2);
             memcpy(&received, item.xDD4_itemVar.native_article.state, 4);
             require(received == 1, "Air bouncing missed the authored landing callback");
             for (unsigned landed = 0; landed < 2; ++landed) {
                 target_found = landed;
-                signal(article, &item_object, "response", 3);
+                send_signal(article, &item_object, "response", 3);
                 memcpy(&received, item.xDD4_itemVar.native_article.state, 4);
                 require(received == (landed ? 1 : -1), "Ground sliding selected the wrong transition callback");
             }
@@ -662,7 +662,7 @@ int main(int argc, char** argv)
             const int32_t expected_counters[] = {-1, 0, INT32_MIN};
             for (unsigned i = 0; i < 3; ++i) {
                 set_field(&item, 4, counters[i]);
-                signal(article, &item_object, "wrap", 0);
+                send_signal(article, &item_object, "wrap", 0);
                 require(field(&item, 4) == expected_counters[i] &&
                         item.xDD0_flag.b3 == (i == 2), "Unsigned serial arithmetic lost its wrap or comparison");
             }

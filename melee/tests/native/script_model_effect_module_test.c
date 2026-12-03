@@ -63,12 +63,12 @@ static HSD_JObj* resolve(HSD_JObj* origin, const char* path)
     assert(!strcmp(path, "0/255")); return NULL;
 }
 
-static float read(HSD_JObj* joint, unsigned channel)
+static float joint_read(HSD_JObj* joint, unsigned channel)
 {
     assert(channel == 9); return joint != NULL;
 }
 
-static void write(HSD_JObj* joint, unsigned channel, float value)
+static void joint_write(HSD_JObj* joint, unsigned channel, float value)
 {
     if (joint == NULL) { assert(channel == 14); return; }
     ++writes;
@@ -138,7 +138,7 @@ int main(int argc, char** argv)
             .motion_state_count = 1, .motion_states = &motion };
         NativeFighterHost host = { .callback_source_alive = source_alive,
             .model_effect_creator = creator, .model_effect_cancel = cancel,
-            .model_joint_resolve = resolve, .model_joint_read = read, .model_joint_write = write,
+            .model_joint_resolve = resolve, .model_joint_read = joint_read, .model_joint_write = joint_write,
             .spawn_model_effect = spawn, .model_effect_joint = effect_joint, .resolve_bone = bone, .angle_atan2_float = atan2f };
         const NativeFighterDefinition* definition = entry(&base, &host);
         assert(definition && definition->model_effect_count == 2 && definition->model_effects);
